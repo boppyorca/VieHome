@@ -1,0 +1,12 @@
+{
+  "name": "phieutro-dev-kit",
+  "displayName": "Phiếu Trọ Dev Kit",
+  "version": "1.0.0",
+  "description": "Day-1 engineering kit for Phiếu Trọ: TypeScript LSP symbol MCP tools, path-scoped domain skills, generated-file guard + Stop MD-update hook, and read-only subsystem mapper.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Khảo sát subsystem src/utils bằng subagent chỉ-đọc trước khi thêm biểu giá mới",
+    "Tìm tất cả nơi tham chiếu symbol recalculateCycle bằng LSP rồi chạy test riêng cho src/utils",
+    "Thiết kế migration từ AppContext sang Supabase giữ nguyên các invariant kỳ thu"
+  ]
+}

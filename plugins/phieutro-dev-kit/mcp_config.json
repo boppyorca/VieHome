@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "phieutro-ts-lsp": {
+      "command": "node",
+      "args": ["./mcp/ts-lsp-server.mjs"]
+    }
+  }
+}

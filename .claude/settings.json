@@ -1,0 +1,48 @@
+{
+  "enabledPlugins": {
+    "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Edit(./node_modules/**)",
+      "Write(./node_modules/**)",
+      "Read(./.expo/**)",
+      "Edit(./.expo/**)",
+      "Write(./.expo/**)",
+      "Read(./dist/**)",
+      "Edit(./dist/**)",
+      "Write(./dist/**)",
+      "Read(./dist-web/**)",
+      "Edit(./dist-web/**)",
+      "Write(./dist-web/**)",
+      "Read(./ios/**)",
+      "Edit(./ios/**)",
+      "Write(./ios/**)",
+      "Read(./android/**)",
+      "Edit(./android/**)",
+      "Write(./android/**)",
+      "Read(./coverage/**)",
+      "Edit(./coverage/**)",
+      "Write(./coverage/**)",
+      "Read(./package-lock.json)",
+      "Edit(./package-lock.json)",
+      "Write(./package-lock.json)",
+      "Edit(./expo-env.d.ts)",
+      "Write(./expo-env.d.ts)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./plugins/phieutro-dev-kit/scripts/stop-md-reminder.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

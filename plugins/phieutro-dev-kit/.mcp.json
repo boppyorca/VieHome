@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "phieutro-ts-lsp": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/ts-lsp-server.mjs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "phieutro-generated-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/deny-generated-guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "phieutro-stop-md-reminder": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/stop-md-reminder.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}
