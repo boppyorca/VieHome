@@ -2,7 +2,7 @@
  * Format Vietnamese Dong currency (e.g. 3.500.000 đ)
  */
 export function formatVnd(amount: number | null | undefined, withSuffix = true): string {
-  const safe = Number.isFinite(amount as number) ? Math.round(amount as number) : 0;
+  const safe = typeof amount === 'number' && Number.isFinite(amount) ? Math.round(amount) : 0;
   const sign = safe < 0 ? '-' : '';
   const absStr = Math.abs(safe)
     .toString()

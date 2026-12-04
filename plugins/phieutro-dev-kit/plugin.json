@@ -1,12 +1,12 @@
 {
   "name": "phieutro-dev-kit",
-  "displayName": "Phiếu Trọ Dev Kit",
-  "version": "1.0.0",
-  "description": "Day-1 engineering kit for Phiếu Trọ: TypeScript LSP symbol MCP tools, path-scoped domain skills, generated-file guard + Stop MD-update hook, and read-only subsystem mapper.",
+  "displayName": "Phiếu Trọ Dev Kit & Matt Pocock Harness",
+  "version": "1.1.0",
+  "description": "Unified Day-1 kit for Phiếu Trọ: Matt Pocock 7-Step Engineering Harness (grill-with-docs, prototype, to-spec, to-tickets, implement-spec, stacked-diffs, code-review, retro, wayfinder), TypeScript LSP MCP tools, path-scoped domain skills, and Stop/PreToolUse hooks.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Khảo sát subsystem src/utils bằng subagent chỉ-đọc trước khi thêm biểu giá mới",
-    "Tìm tất cả nơi tham chiếu symbol recalculateCycle bằng LSP rồi chạy test riêng cho src/utils",
-    "Thiết kế migration từ AppContext sang Supabase giữ nguyên các invariant kỳ thu"
+    "Dùng grill-with-docs để thiết kế tính năng đồng bộ Supabase và cập nhật GLOSSARY.md",
+    "Tạo mẫu thử nghiệm song song (prototype) cho giao diện đối soát chuyển khoản",
+    "Chạy code-review và retro để siết chặt ratcheted lint rules sau khi hoàn thành tính năng"
   ]
 }

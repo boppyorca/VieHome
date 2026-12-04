@@ -1,0 +1,3 @@
+# Snapshot Room Cycle Inputs and Freeze Sent Invoices
+
+Each `RoomCycle` stores **Snapshot Inputs** (`rent`, `extraFees`, `residentsCount`, `priorDebt`, baseline meters) alongside **Derived Totals** computed exclusively by `recalculateCycle`, and account-wide tariff updates skip open cycles where `invoiceSent === true`. Landlords frequently adjust future room rents or default EVN/water rates mid-month; recomputing historical or already-dispatched Zalo invoices would silently contradict the VietQR amount the tenant was asked to pay, whereas direct edits to a specific room's meter/fees explicitly reset `invoiceSent = false` and prompt a resend.

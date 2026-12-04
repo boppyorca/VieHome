@@ -13,6 +13,7 @@ export default defineConfig([
       'android/**',
       'coverage/**',
       'plugins/**',
+      '.scratch/**',
     ],
   },
   {
@@ -56,6 +57,23 @@ export default defineConfig([
         {
           patterns: ['@/app/*'],
         },
+      ],
+    },
+  },
+  // Ratcheted Smell Rules (tighten directory-by-directory during Step 7 /retro):
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
+    files: ['src/types/**/*.ts', 'src/constants/**/*.ts', 'src/utils/**/*.ts'],
+    ignores: ['src/utils/__tests__/**'],
+    rules: {
+      '@typescript-eslint/consistent-type-assertions': [
+        'error',
+        { assertionStyle: 'never' },
       ],
     },
   },
