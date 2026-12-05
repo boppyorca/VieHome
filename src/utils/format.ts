@@ -20,6 +20,40 @@ export function parseNumericInput(raw: string): number {
 }
 
 /**
+ * Postel's Law money parser: accepts '3500000', '3.500.000', '3,5tr', '3.5tr', '3tr5', '500k' -> integer VND.
+ */
+export function parseVietnameseMoneyInput(raw: string): number {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return 0;
+
+  // Pattern: 3tr5, 3tr500, 12tr25
+  const trMid = /^(\d+)\s*(?:tr|triệu|trieu)\s*(\d+)$/.exec(trimmed);
+  if (trMid) {
+    const whole = parseInt(trMid[1], 10) || 0;
+    const fracStr = trMid[2];
+    const divisor = Math.pow(10, fracStr.length);
+    const frac = (parseInt(fracStr, 10) || 0) / divisor;
+    return Math.round((whole + frac) * 1_000_000);
+  }
+
+  // Pattern: 3,5tr / 3.5tr / 3tr / 3,5 triệu
+  const trEnd = /^(\d+(?:[.,]\d+)?)\s*(?:tr|triệu|trieu)$/.exec(trimmed);
+  if (trEnd) {
+    const val = parseFloat(trEnd[1].replace(',', '.'));
+    return Number.isFinite(val) ? Math.round(val * 1_000_000) : 0;
+  }
+
+  // Pattern: 500k / 1.5k / 500 ngàn
+  const kEnd = /^(\d+(?:[.,]\d+)?)\s*(?:k|nghìn|nghin|ngàn|ngan)$/.exec(trimmed);
+  if (kEnd) {
+    const val = parseFloat(kEnd[1].replace(',', '.'));
+    return Number.isFinite(val) ? Math.round(val * 1_000) : 0;
+  }
+
+  return parseNumericInput(trimmed);
+}
+
+/**
  * Format YYYY-MM-DD to DD/MM/YYYY
  */
 export function formatDateVi(isoDate: string | null | undefined): string {

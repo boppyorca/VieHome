@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
+  Pressable,
   StyleSheet,
   Switch,
   Text,
@@ -10,8 +11,104 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { Room, RoomCycle } from '@/types/models';
+import { CONTROL, TYPE } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
-import { buildCycleDatesForMonth, formatVnd, getNextYearMonth, parseNumericInput } from '@/utils/format';
+import {
+  buildCycleDatesForMonth,
+  formatVnd,
+  getNextYearMonth,
+  parseVietnameseMoneyInput,
+} from '@/utils/format';
+
+/* -------------------- 0. ConfirmSheetModal (D3) -------------------- */
+export function ConfirmSheetModal({
+  visible,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = 'Huỷ',
+  tone = 'brand',
+  onConfirm,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  tone?: 'brand' | 'danger' | 'success';
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  const { colors } = useApp();
+  const [submitting, setSubmitting] = useState(false);
+
+  const confirmBg =
+    tone === 'danger' ? colors.danger : tone === 'success' ? colors.success : colors.brand;
+  const confirmText = tone === 'brand' ? colors.onBrand : colors.primaryText;
+
+  const handlePress = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.sheetHeader}>
+            <Text style={[styles.sheetTitle, { color: colors.text, flex: 1 }]}>{title}</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Đóng"
+              style={styles.iconTouch}
+            >
+              <X size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          <Text style={{ color: colors.textSecondary, fontSize: TYPE.body, lineHeight: 22 }}>
+            {message}
+          </Text>
+          <View style={styles.btnRow}>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                { borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>
+                {cancelLabel}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handlePress()}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: confirmBg, opacity: submitting ? 0.65 : pressed ? 0.88 : 1 },
+              ]}
+            >
+              <Text style={[styles.primaryBtnText, { color: confirmText }]}>
+                {submitting ? 'Đang xử lý...' : confirmLabel}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 /* -------------------- 1. PartialPaymentModal -------------------- */
 export function PartialPaymentModal({
@@ -28,20 +125,22 @@ export function PartialPaymentModal({
   const { colors, recordPartialPayment } = useApp();
   const [amountStr, setAmountStr] = useState('');
   const [error, setError] = useState('');
+  const [prevVisible, setPrevVisible] = useState(visible);
 
   const remaining = cycle ? Math.max(0, cycle.totalAmount - cycle.paidAmount) : 0;
 
-  useEffect(() => {
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) {
       setAmountStr('');
       setError('');
     }
-  }, [visible]);
+  }
 
   if (!room || !cycle) return null;
 
   const handleSave = async () => {
-    const val = parseNumericInput(amountStr);
+    const val = parseVietnameseMoneyInput(amountStr);
     const res = await recordPartialPayment(cycle.id, val);
     if (!res.ok) {
       setError(res.error || 'Số tiền không hợp lệ.');
@@ -127,8 +226,11 @@ export function CycleOpenModal({
   const [endDate, setEndDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [error, setError] = useState('');
+  const [prevOpenKey, setPrevOpenKey] = useState('');
 
-  useEffect(() => {
+  const openKey = visible && room && cycle ? `${room.id}:${cycle.id}` : '';
+  if (openKey !== prevOpenKey) {
+    setPrevOpenKey(openKey);
     if (visible && room && cycle) {
       const nextYm = getNextYearMonth(cycle.cycleMonth);
       const nextDates = buildCycleDatesForMonth(nextYm.year, nextYm.month, room.collectDay);
@@ -137,7 +239,7 @@ export function CycleOpenModal({
       setDueDate(nextDates.dueDate);
       setError('');
     }
-  }, [visible, room, cycle]);
+  }
 
   if (!room || !cycle) return null;
 
@@ -360,6 +462,12 @@ export function VacateRoomModal({
 }
 
 const styles = StyleSheet.create({
+  iconTouch: {
+    minWidth: CONTROL.minTouch,
+    minHeight: CONTROL.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

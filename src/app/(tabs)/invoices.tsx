@@ -17,6 +17,7 @@ import { isCycleMeterComplete } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
 import { buildInvoiceZaloMessage, resolvePayoutBank } from '@/utils/vietqr';
 import { buildPublicInvoiceShareUrl } from '@/services/publicInvoice';
+import { ConfirmSheetModal } from '@/components/pt/ActionSheets';
 
 type InvoiceFilter = 'unsent' | 'sent' | 'pending_meter';
 
@@ -24,6 +25,7 @@ export default function InvoicesScreen() {
   const { state, colors, selectedHouseId, markInvoiceSent, batchMarkInvoicesSent } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<InvoiceFilter>('unsent');
+  const [batchSentModalOpen, setBatchSentModalOpen] = useState(false);
 
   const houseMap = useMemo(
     () => new Map(state.houses.map((h) => [h.id, h])),
@@ -129,21 +131,7 @@ export default function InvoicesScreen() {
 
         {tab === 'unsent' && unsentList.length > 0 ? (
           <TouchableOpacity
-            onPress={() => {
-              Alert.alert(
-                `Đánh dấu đã gửi ${unsentList.length} hoá đơn?`,
-                'Toàn bộ hoá đơn đã chốt đủ chỉ số sẽ chuyển sang mục Đã gửi.',
-                [
-                  { text: 'Huỷ', style: 'cancel' },
-                  {
-                    text: 'Đánh dấu đã gửi',
-                    onPress: () => {
-                      void batchMarkInvoicesSent(unsentList.map((i) => i.cycle.id));
-                    },
-                  },
-                ]
-              );
-            }}
+            onPress={() => setBatchSentModalOpen(true)}
             style={[
               styles.chip,
               {
@@ -154,6 +142,7 @@ export default function InvoicesScreen() {
                 justifyContent: 'center',
                 gap: 6,
                 marginBottom: 10,
+                minHeight: 44,
               },
             ]}
           >
@@ -258,7 +247,7 @@ export default function InvoicesScreen() {
                     onPress={() => router.push(`/collect/${room.id}`)}
                     style={[styles.primaryBtn, { backgroundColor: colors.warning, alignSelf: 'flex-start' }]}
                   >
-                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '700' }}>
+                    <Text style={{ color: colors.primaryText, fontSize: 12.5, fontWeight: '700' }}>
                       Chốt điện nước trước để tạo hoá đơn ›
                     </Text>
                   </TouchableOpacity>
@@ -268,6 +257,15 @@ export default function InvoicesScreen() {
           })
         )}
       </ScrollView>
+
+      <ConfirmSheetModal
+        visible={batchSentModalOpen}
+        title={`Đánh dấu đã gửi ${unsentList.length} hoá đơn?`}
+        message="Toàn bộ hoá đơn đã chốt đủ chỉ số sẽ chuyển sang mục Đã gửi."
+        confirmLabel="Đánh dấu đã gửi"
+        onConfirm={() => batchMarkInvoicesSent(unsentList.map((i) => i.cycle.id)).then(() => undefined)}
+        onClose={() => setBatchSentModalOpen(false)}
+      />
     </View>
   );
 }

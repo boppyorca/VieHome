@@ -25,21 +25,24 @@ export default function WalkScreen() {
   const { state, colors, selectedHouseId } = useApp();
   const router = useRouter();
 
-  const queue = useMemo(() => {
+  const { queue, totalCount } = useMemo(() => {
     const openMap = new Map(
       state.cycles.filter((c) => c.status === 'open').map((c) => [c.roomId, c])
     );
-    return state.rooms
+    const allOpen = state.rooms.filter((r) => {
+      if (r.status !== 'occupied') return false;
+      if (selectedHouseId === 'unassigned' && r.houseId !== null) return false;
+      if (
+        selectedHouseId !== 'all' &&
+        selectedHouseId !== 'unassigned' &&
+        r.houseId !== selectedHouseId
+      ) {
+        return false;
+      }
+      return openMap.has(r.id);
+    });
+    const pending = allOpen
       .filter((r) => {
-        if (r.status !== 'occupied') return false;
-        if (selectedHouseId === 'unassigned' && r.houseId !== null) return false;
-        if (
-          selectedHouseId !== 'all' &&
-          selectedHouseId !== 'unassigned' &&
-          r.houseId !== selectedHouseId
-        ) {
-          return false;
-        }
         const cyc = openMap.get(r.id);
         return cyc && !isCycleMeterComplete(cyc, r, state.account);
       })
@@ -48,6 +51,7 @@ export default function WalkScreen() {
         if (a.room.floor !== b.room.floor) return a.room.floor - b.room.floor;
         return a.room.roomCode.localeCompare(b.room.roomCode);
       });
+    return { queue: pending, totalCount: allOpen.length };
   }, [selectedHouseId, state.account, state.cycles, state.rooms]);
 
   const [idx, setIdx] = useState(0);
@@ -82,6 +86,7 @@ export default function WalkScreen() {
       room={current.room}
       cycle={current.cycle}
       remainingCount={queue.length}
+      totalCount={totalCount}
       idx={clampedIdx}
       onPrev={() => setIdx((i) => Math.max(0, i - 1))}
       onNext={() => setIdx((i) => Math.min(queue.length - 1, i + 1))}
@@ -93,6 +98,7 @@ function WalkRoomStep({
   room,
   cycle,
   remainingCount,
+  totalCount,
   idx,
   onPrev,
   onNext,
@@ -100,12 +106,14 @@ function WalkRoomStep({
   room: Room;
   cycle: RoomCycle;
   remainingCount: number;
+  totalCount: number;
   idx: number;
   onPrev: () => void;
   onNext: () => void;
 }) {
   const { state, colors, saveMeterReading } = useApp();
   const { user } = useAuth();
+  const [ocrMeter, setOcrMeter] = useState<'electric' | 'water' | null>(null);
   const [elecStr, setElecStr] = useState(
     cycle.currElectric !== null ? String(cycle.currElectric) : ''
   );
@@ -158,10 +166,15 @@ function WalkRoomStep({
         compressedUri: compressed.uri,
       });
     }
-    const ocr = await extractMeterDigitsWithOcr(compressed.base64, meter);
-    if (ocr.reading !== null) {
-      if (meter === 'electric') setElecStr(String(ocr.reading));
-      else setWaterStr(String(ocr.reading));
+    setOcrMeter(meter);
+    try {
+      const ocr = await extractMeterDigitsWithOcr(compressed.base64, meter);
+      if (ocr.reading !== null) {
+        if (meter === 'electric') setElecStr(String(ocr.reading));
+        else setWaterStr(String(ocr.reading));
+      }
+    } finally {
+      setOcrMeter(null);
     }
   };
 
@@ -187,12 +200,35 @@ function WalkRoomStep({
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.progressCard, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
-        <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 14 }}>
-          Còn {remainingCount} phòng chờ chốt · Tầng {room.floor}
+        <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 13 }}>
+          Đã chốt {Math.max(0, totalCount - remainingCount)}/{totalCount} phòng · Còn {remainingCount} phòng · Tầng {room.floor}
         </Text>
-        <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 4 }}>
+        <View
+          style={{
+            height: 6,
+            borderRadius: 999,
+            backgroundColor: colors.surface,
+            overflow: 'hidden',
+            marginTop: 6,
+          }}
+        >
+          <View
+            style={{
+              height: '100%',
+              borderRadius: 999,
+              backgroundColor: colors.success,
+              width: `${totalCount > 0 ? Math.round(((totalCount - remainingCount) / totalCount) * 100) : 0}%`,
+            }}
+          />
+        </View>
+        <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 6 }}>
           {room.roomCode} · {room.tenantName}
         </Text>
+        {ocrMeter ? (
+          <Text style={{ color: colors.brandAccent, fontSize: 12, fontWeight: '700', marginTop: 4 }}>
+            Đang đọc số đồng hồ {ocrMeter === 'electric' ? 'điện' : 'nước'}… (bạn vẫn có thể nhập tay)
+          </Text>
+        ) : null}
       </View>
 
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

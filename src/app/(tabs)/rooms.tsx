@@ -44,7 +44,7 @@ export default function RoomsScreen() {
       if (c.status === 'open') map.set(c.roomId, c);
     }
     return map;
-  }, [state.cycles]);
+  }, [state]);
 
   const houseMap = useMemo(
     () => new Map(state.houses.map((h) => [h.id, h.name])),

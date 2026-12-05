@@ -10,7 +10,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Minus, Plus } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
-import { parseNumericInput } from '@/utils/format';
+import { parseNumericInput, parseVietnameseMoneyInput } from '@/utils/format';
 
 export default function ReletRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -43,8 +43,8 @@ export default function ReletRoomScreen() {
       tenantPhone,
       residentsCount,
       contractUntil: contractUntil.trim() || null,
-      deposit: parseNumericInput(depositStr),
-      rent: parseNumericInput(rentStr),
+      deposit: parseVietnameseMoneyInput(depositStr),
+      rent: parseVietnameseMoneyInput(rentStr),
       prevElectric: parseNumericInput(prevElecStr),
       prevWater: parseNumericInput(prevWaterStr),
     });

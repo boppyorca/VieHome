@@ -50,23 +50,24 @@ export default function ProfileScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
       {/* Pro / Status Card */}
       <TouchableOpacity
-        style={[styles.proBanner, { backgroundColor: colors.primary }]}
+        style={[styles.proBanner, { backgroundColor: colors.brand }]}
         onPress={() => router.push('/profile/auth')}
         activeOpacity={0.85}
+        accessibilityRole="button"
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Sparkles size={22} color="#FDE047" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.proTitle}>
+            <Text style={[styles.proTitle, { color: colors.onBrand }]}>
               {user ? `Cloud: ${user.email ?? 'Đã đăng nhập'}` : 'Đăng nhập Cloud & Đồng bộ'}
             </Text>
-            <Text style={styles.proSub}>
+            <Text style={[styles.proSub, { color: colors.onBrand, opacity: 0.85 }]}>
               {user
                 ? 'Đang bật đồng bộ tự động · Bấm để đổi mật khẩu / đăng xuất'
                 : `Chế độ Offline/Demo · Dùng miễn phí đến ${formatDateVi(account.trialEndsAt.slice(0, 10))}`}
             </Text>
           </View>
-          <ChevronRight size={18} color="#FFFFFF" />
+          <ChevronRight size={18} color={colors.onBrand} />
         </View>
       </TouchableOpacity>
 

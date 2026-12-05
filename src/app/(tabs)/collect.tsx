@@ -21,6 +21,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { HouseFilterBar } from '@/components/pt/HouseFilterBar';
 import {
+  ConfirmSheetModal,
   CycleOpenModal,
   PartialPaymentModal,
   VacateRoomModal,
@@ -50,6 +51,7 @@ export default function CollectScreen() {
     null
   );
   const [vacateTarget, setVacateTarget] = useState<{ room: Room; cycle: RoomCycle } | null>(null);
+  const [fullPayTarget, setFullPayTarget] = useState<{ room: Room; cycle: RoomCycle } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<UnmatchedTransfer | null>(null);
 
@@ -97,18 +99,7 @@ export default function CollectScreen() {
   );
 
   const confirmFullPayment = (room: Room, cycle: RoomCycle) => {
-    const owed = Math.max(0, cycle.totalAmount - cycle.paidAmount);
-    Alert.alert(
-      `Xác nhận đã thu ${room.roomCode}?`,
-      `${room.tenantName} · ghi nhận đóng đủ ${formatVnd(owed)}. Bạn đã kiểm tra chuyển khoản chưa?`,
-      [
-        { text: 'Huỷ', style: 'cancel' },
-        {
-          text: 'Đã thu đủ',
-          onPress: () => recordFullPayment(cycle.id),
-        },
-      ]
-    );
+    setFullPayTarget({ room, cycle });
   };
 
   return (
@@ -182,58 +173,85 @@ export default function CollectScreen() {
             <Text style={{ color: '#92400E', fontWeight: '800', fontSize: 13.5 }}>
               Giao dịch chờ gán phòng ({openUnmatched.length})
             </Text>
-            {openUnmatched.map((tx) => (
-              <View
-                key={tx.id}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 10,
-                  padding: 10,
-                  borderWidth: 1,
-                  borderColor: '#FDE68A',
-                  gap: 6,
-                }}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={{ fontWeight: '800', color: '#15803D', fontSize: 14 }}>
-                    +{formatVnd(tx.amount)}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: '#64748B' }}>{tx.gateway}</Text>
-                </View>
-                <Text style={{ fontSize: 12.5, color: '#334155' }} numberOfLines={2}>
-                  {tx.content || 'Không có nội dung chuyển khoản'}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => setAssignTarget(tx)}
-                    style={{
-                      flex: 1,
-                      backgroundColor: colors.primary,
-                      borderRadius: 8,
-                      paddingVertical: 7,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12.5 }}>
-                      Gán vào phòng
+            {openUnmatched.map((tx) => {
+              const suggestedMatch =
+                unpaidCollectItems.find((x) => Math.abs(x.remaining - tx.amount) <= 5000) ??
+                [...unpaidCollectItems].sort(
+                  (a, b) => Math.abs(a.remaining - tx.amount) - Math.abs(b.remaining - tx.amount)
+                )[0];
+              return (
+                <View
+                  key={tx.id}
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderRadius: 12,
+                    padding: 10,
+                    borderWidth: 1,
+                    borderColor: colors.warning,
+                    gap: 6,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={{ fontWeight: '800', color: colors.success, fontSize: 15 }}>
+                      +{formatVnd(tx.amount)}
                     </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => void dismissUnmatchedTransfer(tx.id)}
-                    style={{
-                      borderColor: '#CBD5E1',
-                      borderWidth: 1,
-                      borderRadius: 8,
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: '#64748B', fontWeight: '600', fontSize: 12.5 }}>Ẩn</Text>
-                  </TouchableOpacity>
+                    <Text style={{ fontSize: 12, color: colors.textMuted }}>{tx.gateway}</Text>
+                  </View>
+                  <Text style={{ fontSize: 13, color: colors.textSecondary }} numberOfLines={2}>
+                    {tx.content || 'Không có nội dung chuyển khoản'}
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {suggestedMatch ? (
+                      <TouchableOpacity
+                        onPress={() => void assignUnmatchedTransfer(tx.id, suggestedMatch.cycle.id)}
+                        style={{
+                          flex: 1,
+                          minHeight: 44,
+                          backgroundColor: colors.brand,
+                          borderRadius: 999,
+                          paddingHorizontal: 12,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: colors.onBrand, fontWeight: '700', fontSize: 13 }}>
+                          Khớp gợi ý: {suggestedMatch.room.roomCode}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() => setAssignTarget(tx)}
+                      style={{
+                        minHeight: 44,
+                        backgroundColor: colors.primary,
+                        borderRadius: 999,
+                        paddingHorizontal: 14,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: colors.primaryText, fontWeight: '700', fontSize: 13 }}>
+                        Chọn phòng
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => void dismissUnmatchedTransfer(tx.id)}
+                      style={{
+                        minHeight: 44,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        borderRadius: 999,
+                        paddingHorizontal: 12,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: colors.textSecondary, fontWeight: '600', fontSize: 13 }}>Ẩn</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : null}
 
@@ -554,6 +572,26 @@ export default function CollectScreen() {
         room={vacateTarget?.room ?? null}
         cycle={vacateTarget?.cycle}
         onClose={() => setVacateTarget(null)}
+      />
+
+      <ConfirmSheetModal
+        visible={Boolean(fullPayTarget)}
+        title={`Xác nhận đã thu ${fullPayTarget?.room.roomCode ?? ''}?`}
+        message={
+          fullPayTarget
+            ? `${fullPayTarget.room.tenantName} · ghi nhận đóng đủ ${formatVnd(
+                Math.max(0, fullPayTarget.cycle.totalAmount - fullPayTarget.cycle.paidAmount)
+              )}.`
+            : ''
+        }
+        confirmLabel="Đã thu đủ"
+        tone="success"
+        onConfirm={() => {
+          if (fullPayTarget) {
+            return recordFullPayment(fullPayTarget.cycle.id);
+          }
+        }}
+        onClose={() => setFullPayTarget(null)}
       />
 
       <BatchRolloverModal
