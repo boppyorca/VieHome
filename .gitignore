@@ -45,3 +45,4 @@ example
 .eslintcache
 coverage/
 dist-web/
+.scratch/
