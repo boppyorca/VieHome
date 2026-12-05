@@ -313,6 +313,8 @@ export interface AppDatabaseState {
   houses: House[];
   rooms: Room[];
   cycles: RoomCycle[];
+  paymentEntries?: PaymentEntry[];
+  unmatchedTransfers?: UnmatchedTransfer[];
   feedbacks: FeedbackSubmission[];
   pendingSyncCount: number;
   lastSyncedAt: string | null;

@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { AuthProvider } from '@/context/AuthContext';
 import { AppProvider, useApp } from '@/context/AppContext';
 
 function RootNavigator() {
@@ -58,6 +59,7 @@ function RootNavigator() {
         <Stack.Screen name="profile/support" options={{ title: 'Liên hệ hỗ trợ' }} />
         <Stack.Screen name="profile/feedback" options={{ title: 'Gửi góp ý & Báo lỗi' }} />
         <Stack.Screen name="profile/about" options={{ title: 'Giới thiệu Phiếu Trọ' }} />
+        <Stack.Screen name="profile/auth" options={{ title: 'Tài khoản Cloud' }} />
       </Stack>
     </>
   );
@@ -65,8 +67,10 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <AppProvider>
-      <RootNavigator />
-    </AppProvider>
+    <AuthProvider>
+      <AppProvider>
+        <RootNavigator />
+      </AppProvider>
+    </AuthProvider>
   );
 }

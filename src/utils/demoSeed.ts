@@ -333,6 +333,8 @@ export function createInitialDatabaseState(): AppDatabaseState {
     houses: [],
     rooms: [],
     cycles: [],
+    paymentEntries: [],
+    unmatchedTransfers: [],
     feedbacks: [],
     pendingSyncCount: 0,
     lastSyncedAt: new Date().toISOString(),

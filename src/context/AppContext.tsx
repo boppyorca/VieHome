@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AccountSettings,
@@ -10,12 +18,16 @@ import {
 } from '@/types/models';
 import {
   buildDemoSeedData,
+  createDefaultAccountSettings,
   createInitialDatabaseState,
 } from '@/utils/demoSeed';
 import { buildCycleDatesForMonth, generateId, getNextYearMonth } from '@/utils/format';
 import { recalculateCycle } from '@/utils/pricing';
 import { AppPalette, resolvePalette, useResolvedSystemScheme } from '@/constants/colors';
 import { syncScheduledNotifications } from '@/utils/notifications';
+import { useAuth } from '@/context/AuthContext';
+import { getSupabaseClient } from '@/services/supabase';
+import { fetchCloudSnapshot, pushLocalStateToCloud } from '@/services/cloudSync';
 
 const STORAGE_KEY = '@phongtro:db_v1';
 
@@ -55,6 +67,9 @@ export interface VacateOptions {
 
 export interface AppContextValue {
   isReady: boolean;
+  cloudSyncing: boolean;
+  cloudSyncError: string | null;
+  resyncFromCloud: () => Promise<void>;
   state: AppDatabaseState;
   colors: AppPalette;
   selectedHouseId: string | 'all' | 'unassigned';
@@ -139,8 +154,16 @@ export interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [isReady, setIsReady] = useState(false);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [state, setState] = useState<AppDatabaseState>(() => createInitialDatabaseState());
+  const stateRef = useRef<AppDatabaseState>(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const hydratedUserIdRef = useRef<string | null>(null);
   const [selectedHouseId, setSelectedHouseId] = useState<string | 'all' | 'unassigned'>('all');
   const systemScheme = useResolvedSystemScheme();
 
@@ -203,6 +226,89 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     return nextSnap;
   }, []);
+
+  const hydrateForUser = useCallback(
+    async (uid: string, email: string) => {
+      const client = getSupabaseClient();
+      if (!client) return;
+      setCloudSyncing(true);
+      setCloudSyncError(null);
+      try {
+        const snapshot = await fetchCloudSnapshot(client, uid);
+        if (snapshot.hasCloudData) {
+          await persist((prev) => ({
+            ...prev,
+            account: snapshot.account ?? {
+              ...prev.account,
+              email: email || prev.account.email,
+              hasCompletedSetup: true,
+              skipDemoSeed: true,
+            },
+            houses: snapshot.houses,
+            rooms: snapshot.rooms,
+            cycles: snapshot.cycles,
+            paymentEntries: snapshot.paymentEntries,
+            unmatchedTransfers: snapshot.unmatchedTransfers,
+            pendingSyncCount: 0,
+          }));
+        } else {
+          const current = stateRef.current;
+          if (!current.account.skipDemoSeed) {
+            const cleanedAccount: AccountSettings = {
+              ...createDefaultAccountSettings(),
+              email: email || current.account.email,
+              hasCompletedSetup: true,
+              skipDemoSeed: true,
+            };
+            const wiped = await persist((prev) => ({
+              ...prev,
+              account: cleanedAccount,
+              houses: [],
+              rooms: [],
+              cycles: [],
+              paymentEntries: [],
+              unmatchedTransfers: [],
+              pendingSyncCount: 0,
+            }));
+            await pushLocalStateToCloud(client, uid, wiped);
+          } else {
+            const withEmail = await persist((prev) => ({
+              ...prev,
+              account: {
+                ...prev.account,
+                email: email || prev.account.email,
+                hasCompletedSetup: true,
+                skipDemoSeed: true,
+              },
+            }));
+            await pushLocalStateToCloud(client, uid, withEmail);
+          }
+        }
+        hydratedUserIdRef.current = uid;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'Lỗi đồng bộ dữ liệu Cloud';
+        setCloudSyncError(message);
+      } finally {
+        setCloudSyncing(false);
+      }
+    },
+    [persist]
+  );
+
+  useEffect(() => {
+    if (!isReady) return;
+    if (!user) {
+      hydratedUserIdRef.current = null;
+      return;
+    }
+    if (hydratedUserIdRef.current === user.id) return;
+    void hydrateForUser(user.id, user.email ?? '');
+  }, [isReady, user, hydrateForUser]);
+
+  const resyncFromCloud = useCallback(async () => {
+    if (!user) return;
+    await hydrateForUser(user.id, user.email ?? '');
+  }, [user, hydrateForUser]);
 
   const completeSetup = useCallback(
     async (opts: { useDemo: boolean; firstHouseName?: string }) => {
@@ -1199,9 +1305,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       submitFeedback,
       exportBackupJson,
       importBackupJson,
+      cloudSyncing,
+      cloudSyncError,
+      resyncFromCloud,
     }),
     [
       isReady,
+      cloudSyncing,
+      cloudSyncError,
+      resyncFromCloud,
       state,
       colors,
       selectedHouseId,
