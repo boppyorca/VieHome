@@ -204,6 +204,100 @@ export interface RoomCycle {
   status: CycleStatus;
   vacatedAt: string | null;
   notes: string;
+  publicToken?: string;
+  paymentCode?: string;
+  electricPhotoUrl?: string | null;
+  waterPhotoUrl?: string | null;
+}
+
+export type PaymentSource = 'manual' | 'sepay' | 'unmatched_assigned';
+
+export interface PaymentEntry {
+  id: string;
+  cycleId: string;
+  roomId: string;
+  amount: number;
+  source: PaymentSource;
+  sepayTxId: number | null;
+  referenceCode: string | null;
+  note: string;
+  paidAt: string;
+  createdAt: string;
+}
+
+export interface UnmatchedTransfer {
+  id: string;
+  sepayTxId: number;
+  amount: number;
+  content: string;
+  gateway: string;
+  accountNumber: string;
+  transactionDate: string;
+  referenceCode: string | null;
+  assignedCycleId: string | null;
+  assignedAt: string | null;
+  dismissed: boolean;
+}
+
+export type OutboxOpType =
+  | 'upsert_profile'
+  | 'upsert_house'
+  | 'delete_house'
+  | 'upsert_room'
+  | 'delete_room'
+  | 'upsert_cycle'
+  | 'open_next_cycle'
+  | 'batch_open_next_cycles'
+  | 'add_payment_entry'
+  | 'assign_unmatched_transfer'
+  | 'dismiss_unmatched_transfer';
+
+export type OutboxItemStatus = 'pending' | 'syncing' | 'rejected';
+
+export interface OutboxMutation {
+  id: string;
+  opType: OutboxOpType;
+  payload: Record<string, unknown>;
+  status: OutboxItemStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface PublicInvoiceData {
+  cycleId: string;
+  roomCode: string;
+  houseName: string;
+  cycleLabel: string;
+  startDate: string;
+  endDate: string;
+  dueDate: string;
+  tenantName: string;
+  rent: number;
+  extraFees: ExtraFeeItem[];
+  extraFeesTotal: number;
+  discount: number;
+  priorDebt: number;
+  prevElectric: number;
+  currElectric: number | null;
+  electricCost: number;
+  electricSummary: string;
+  electricBreakdown: TierBreakdownLine[];
+  trackWaterMeter: boolean;
+  prevWater: number;
+  currWater: number | null;
+  waterCost: number;
+  waterDrainageCost: number;
+  waterVatCost: number;
+  waterSummary: string;
+  waterBreakdown: TierBreakdownLine[];
+  totalAmount: number;
+  paidAmount: number;
+  paidAt: string | null;
+  status: CycleStatus;
+  paymentCode: string | null;
+  bank: BankConfig;
+  landlordZaloPhone: string;
 }
 
 export interface FeedbackSubmission {
