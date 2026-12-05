@@ -167,14 +167,14 @@ export default function ProfileScreen() {
         <MenuRow
           icon={MessageSquarePlus}
           title="Gửi góp ý & Báo lỗi"
-          subtitle="Ý kiến của bạn giúp Phiếu Trọ tốt hơn"
+          subtitle="Ý kiến của bạn giúp Viehome tốt hơn"
           onPress={() => router.push('/profile/feedback')}
         />
         <Divider />
         <MenuRow
           icon={Info}
           title="Giới thiệu ứng dụng"
-          subtitle="Phiên bản 4.0.7 (Clone Full Features)"
+          subtitle="Phiên bản 4.0.7 (Local-First + Cloud Sync)"
           onPress={() => router.push('/profile/about')}
         />
       </View>

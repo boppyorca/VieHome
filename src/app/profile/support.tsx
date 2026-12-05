@@ -11,7 +11,7 @@ export default function ProfileSupportScreen() {
     {
       icon: MessageCircle,
       title: 'Nhóm hỗ trợ Zalo',
-      sub: 'Tham gia nhóm cộng đồng chủ trọ Phiếu Trọ',
+      sub: 'Tham gia nhóm cộng đồng chủ trọ Viehome',
       url: SUPPORT_CHANNELS.zaloGroup,
     },
     {

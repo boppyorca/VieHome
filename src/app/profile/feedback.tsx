@@ -24,7 +24,7 @@ export default function ProfileFeedbackScreen() {
       return;
     }
     await submitFeedback(topic, content);
-    Alert.alert('Cảm ơn bạn đã gửi góp ý!', 'Ý kiến của bạn giúp Phiếu Trọ ngày càng tốt hơn.');
+    Alert.alert('Cảm ơn bạn đã gửi góp ý!', 'Ý kiến của bạn giúp Viehome ngày càng tốt hơn.');
     router.back();
   };
 

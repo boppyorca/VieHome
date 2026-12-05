@@ -1,47 +1,99 @@
-# Phiếu Trọ — Bản Clone Đầy Đủ Tính Năng (`v4.0.7`)
+# Viehome — Hệ Thống Quản Lý Nhà Trọ & Phòng Trọ Thông Minh
 
-Ứng dụng quản lý nhà trọ / phòng trọ **Local-First** xây dựng bằng **Expo + React Native + TypeScript + `expo-router`**, tái tạo đầy đủ tính năng từ bản gốc `Phiếu Trọ`.
+**Viehome** là ứng dụng quản lý nhà trọ / phòng trọ **Local-First + Cloud Sync**, xây dựng bằng **Expo + React Native + TypeScript + `expo-router` + Supabase + Vercel**, hướng tới vận hành ổn định cho nhiều dãy trọ (~500+ khách thuê) trên cả **Expo Go (iOS/Android)** và **Expo Web**.
+
+---
+
+## Kiến trúc tổng quan
+
+- **Mô hình dữ liệu**: `1 User = 1 Chủ trọ` (`user_id = auth.uid()` RLS trên toàn bộ bảng Supabase).
+- **Offline-First & Outbox Queue**: Dữ liệu hoạt động tức thì trên `AsyncStorage`; khi đăng nhập Cloud, mọi thay đổi đi qua hàng đợi **Outbox Mutation** tuần tự, có banner trạng thái và cơ chế **Thử lại / Bỏ qua** khi có xung đột hoặc mất mạng.
+- **Di chuyển dữ liệu lần đầu**: Cho phép trải nghiệm **Chế độ Offline / Demo 20 phòng** trước khi đăng nhập; khi đăng nhập lần đầu vào tài khoản Cloud trống, hệ thống tự làm sạch dữ liệu demo hoặc âm thầm đồng bộ dữ liệu thật lên Cloud.
+
+---
 
 ## Tính năng chính
 
-- **Quản lý đa nhà trọ / dãy trọ**: Thêm nhiều dãy trọ, lọc phòng nhanh ở thanh đầu trang, chuyển phòng sang dãy khác, lưu trữ/khôi phục nhà trọ, cấu hình STK nhận tiền riêng cho từng nhà.
-- **Quản lý phòng, khách thuê & hợp đồng**:
-  - Phân nhóm phòng theo tầng, tìm kiếm theo mã phòng/tên khách/SĐT, lọc theo trạng thái (`Đang thuê`, `Phòng trống`, `Sắp hết HĐ`, `Hết HĐ`).
-  - Đính kèm ảnh phòng (Camera / Thư viện), chọn SĐT Zalo khách trực tiếp từ Danh bạ, quản lý tiền cọc, phụ phí động (`Rác`, `Wifi`, `Gửi xe`...), giảm giá.
-  - Đầy đủ luồng **Cho thuê lại** (`Relet`) và **Trả phòng** (`Vacate` — hoàn cọc, trừ nợ vào cọc).
-- **Chốt chỉ số điện & nước linh hoạt**:
-  - Chốt từng phòng hoặc **Đi chốt lần lượt** (`Walk mode`) qua toàn bộ phòng chưa chốt.
-  - Chụp ảnh đồng hồ kèm gợi ý đọc số OCR.
-  - **4 chế độ tính Điện**: Cố định từng kWh, Bậc thang 5 bậc EVN mới (từ 11/2026), Bậc thang 6 bậc EVN cũ, Toàn bộ theo bậc 3 (hỗ trợ nhân định mức theo đầu người & tuỳ chỉnh đơn giá từng bậc).
-  - **4 chế độ tính Nước**: Theo m³, Bậc thang TP.HCM (theo đầu người), Bậc thang Hà Nội (theo m³), Nước khoán tháng — kèm tuỳ chọn `% Thoát nước` và `% VAT`.
-  - Hỗ trợ ghi đè đơn giá điện/nước riêng cho từng phòng.
-- **Hoá đơn VietQR & gửi Zalo**:
-  - Tự động sinh mã **VietQR** chuẩn Napas (40 ngân hàng Việt Nam) kèm số tiền cần thu và nội dung chuyển khoản chuẩn hoá.
-  - Xuất/chia sẻ ảnh PNG phiếu thu (`react-native-view-shot`) hoặc sao chép nội dung hoá đơn & mở thẳng chat **Zalo** của khách.
-- **Theo dõi thu tiền & công nợ**:
-  - Ghi nhận **Đã thu đủ** hoặc **Đóng 1 phần**.
-  - **Mở kỳ tiếp theo**: đóng kỳ hiện tại, lấy chỉ số cuối làm mốc đầu kỳ mới và tự động chuyển số tiền còn thiếu sang **Nợ kỳ trước**.
-- **Báo cáo doanh thu & Xuất Excel (`.xlsx`)**:
-  - Cộng gộp nhiều tháng tuỳ chọn, chia sẻ ảnh thẻ báo cáo hoặc xuất file bảng tính **Excel (`.xlsx`)** gồm cả sheet tổng hợp tháng và chi tiết từng phòng.
-- **Nhắc lịch, Giao diện & Sao lưu**:
-  - Nhắc lịch chốt số, thu tiền, hạn hợp đồng (gộp các phòng cùng ngày).
-  - Giao diện **Sáng / Tối / Hệ thống**.
-  - Bộ **20 phòng demo** dựng sẵn, sao lưu & khôi phục toàn bộ dữ liệu qua JSON.
+### 1. Quản lý Nhà trọ, Phòng & Hợp đồng
+- **Đa dãy trọ**: Thêm/sửa/lưu trữ nhiều dãy trọ, lọc nhanh toàn app, chuyển phòng giữa các nhà trọ, cấu hình STK nhận tiền riêng cho từng nhà.
+- **Quản lý phòng & khách thuê**: Phân tầng, tìm kiếm theo mã phòng / tên khách / SĐT, lọc theo trạng thái (`Đang thuê`, `Phòng trống`, `Sắp hết HĐ`, `Hết HĐ`), nhập SĐT từ Danh bạ, quản lý tiền cọc, phụ phí động (`Rác`, `Wifi`, `Gửi xe`...), giảm giá.
+- **Cho thuê lại (`Relet`) & Trả phòng (`Vacate`)**: Hỗ trợ hoàn cọc và khấu trừ công nợ khi khách trả phòng.
 
-## Cách chạy ứng dụng
+### 2. Chốt chỉ số Điện Nước, Gemini Vision OCR & Anomaly Guard
+- **Chốt lẻ & Đi chốt lần lượt (`Walk mode`)**: Đi dọc hành lang chốt liên tiếp các phòng chưa hoàn tất.
+- **Gemini 2.0 Flash Vision OCR** (`supabase/functions/meter-ocr`): Nén ảnh đồng hồ trên thiết bị (~80–120 KB), tải lên Supabase Storage (tự động giữ tối đa 6 kỳ gần nhất mỗi phòng) và tự động nhận diện chỉ số điện/nước.
+- **Anomaly Guard**: Tự động cảnh báo vàng (không chặn lưu) khi mức tiêu thụ bằng `0` hoặc vượt `200%` trung bình 3 kỳ gần nhất.
+- **Biểu giá chuẩn Việt Nam**:
+  - **Điện**: Giá cố định, Bậc thang 5 bậc EVN (từ 11/2026), Bậc thang 6 bậc EVN cũ, Toàn bộ theo bậc 3 (hỗ trợ định mức theo đầu người & ghi đè riêng từng phòng).
+  - **Nước**: Theo m³, Bậc thang TP.HCM (theo đầu người), Bậc thang Hà Nội (theo m³), Nước khoán tháng (kèm `% Thoát nước` và `% VAT`).
+
+### 3. Mở kỳ hàng loạt & Đóng băng hoá đơn
+- **Mở kỳ mới cho cả nhà trọ**: Xem trước danh sách phòng đã chốt đủ chỉ số (**Meter Complete**) và phòng chưa đủ chỉ số; chỉ mở kỳ mới cho phòng đã đủ chỉ số, chuyển tiếp **Nợ kỳ trước (`Prior Debt`)** hoặc **Tiền trả trước (`Prepaid Credit`)** khi khách chuyển dư.
+- **Đánh dấu đã gửi hàng loạt**: Chuyển nhanh nhiều hoá đơn đã chốt sang trạng thái *Đã gửi*.
+
+### 4. Public Invoice Link (`/p/[token]`), VietQR & SePay Webhook
+- **Trang hoá đơn công khai (`/p/[token]`)**: Khách thuê xem chi tiết hoá đơn không cần đăng nhập (giao diện Fintech Sticky-Pay), có nút *"Chỉ số bị lệch? Nhắn Zalo báo chủ trọ"*, tự ẩn mã QR và deeplink sau khi thanh toán đủ.
+- **VietQR & Bank App Deeplinks**: Tạo QR chuẩn Napas (`img.vietqr.io`, 40 ngân hàng) và nút mở nhanh app ngân hàng (`dl.vietqr.io`) kèm fallback Copy STK & nội dung chuyển khoản cho Zalo WebView.
+- **SePay Webhook tự động đối soát** (`supabase/functions/sepay-webhook`): Sinh mã thanh toán duy nhất (`PT XXXX`) cho mỗi kỳ, xác thực `Authorization: Apikey`, chống trùng giao dịch qua `UNIQUE(sepay_tx_id)`. Giao dịch thiếu mã sẽ vào hộp thư **"Giao dịch chờ gán phòng"** để chủ trọ gán 1 chạm.
+
+### 5. Báo cáo Doanh thu & Xuất Excel (`.xlsx`)
+- Thống kê doanh thu cộng gộp nhiều tháng, chia sẻ ảnh phiếu thu / báo cáo (`react-native-view-shot`) và xuất file bảng tính **Excel (`.xlsx`)**.
+
+---
+
+## Cấu trúc thư mục chính
+
+```text
+src/
+├── app/                # Expo Router screens ((tabs), collect, invoice, p/[token], houses, profile)
+├── components/pt/      # Shared UI components (SyncStatusBanner, BatchRolloverModal, InvoiceImageCard, ...)
+├── constants/          # Napas bank list (VIET_BANKS + deeplinkAppId), theme colors, FAQ
+├── context/            # AuthContext (Supabase Auth) & AppContext (Local state + Outbox queue)
+├── services/           # Supabase client, cloudSync, outboxExecutor, meterOcrAndProof, publicInvoice
+├── types/              # Canonical TypeScript domain models
+└── utils/              # Pricing engine, VietQR, Payment Code parser, Anomaly Guard, Batch Rollover, Excel export
+supabase/
+├── migrations/         # 0001_initial_schema.sql (Tables, RLS, Storage, Atomic RPCs)
+└── functions/          # meter-ocr (Gemini Vision) & sepay-webhook (Auto reconciliation)
+```
+
+---
+
+## Cài đặt & Triển khai
+
+### 1. Biến môi trường
+Sao chép `.env.example` thành `.env.local` và điền thông tin từ **Supabase Dashboard -> Project Settings -> API**:
 
 ```bash
-cd ~/Projects/phieutro-clone
-
-# Chạy Metro Dev Server (quét QR bằng Expo Go hoặc nhấn i / a / w)
-npm start
-
-# Chạy trên Web
-npm run web
-
-# Chạy trên iOS Simulator
-npm run ios
-
-# Chạy trên Android Emulator
-npm run android
+cp .env.example .env.local
 ```
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+# Tuỳ chọn cho link chia sẻ từ Mobile:
+# EXPO_PUBLIC_APP_URL=https://your-viehome-domain.vercel.app
+```
+
+### 2. Chạy Local Development
+```bash
+npm ci
+npm start        # Mở Expo Dev Server (Expo Go / iOS / Android / Web)
+npm run web      # Chạy trực tiếp trên trình duyệt
+```
+
+### 3. Kiểm tra TypeScript, Lint & Unit Tests
+```bash
+npm run typecheck
+npm run test:dir -- src/utils
+npm run lint:dir -- src/utils
+```
+
+### 4. Khởi tạo Supabase Backend
+1. Chạy toàn bộ file [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql) trong **Supabase SQL Editor**.
+2. Deploy 2 Edge Functions và cấu hình secrets trên Supabase:
+   - `meter-ocr` (cần secret `GEMINI_API_KEY`)
+   - `sepay-webhook` (cần secret `SEPAY_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`)
+
+### 5. Deploy Expo Web lên Vercel
+Repo đã có sẵn [`vercel.json`](vercel.json) (`npx expo export --platform web --output-dir dist-web` và SPA fallback cho `/p/[token]`). Chỉ cần import repo GitHub vào Vercel và thêm `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` trong Environment Variables.

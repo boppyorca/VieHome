@@ -1,10 +1,12 @@
 {
-  "name": "phieutro-clone",
+  "name": "viehome",
   "version": "1.0.0",
+  "description": "Viehome — Ứng dụng quản lý nhà trọ & phòng trọ thông minh (Expo, React Native, Supabase Cloud, VietQR, SePay Webhook & Gemini Vision OCR)",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.1",
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",

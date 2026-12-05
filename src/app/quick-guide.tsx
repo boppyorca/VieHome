@@ -39,7 +39,7 @@ export default function QuickGuideScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
       <Text style={[styles.lead, { color: colors.textSecondary }]}>
-        Quy trình quản lý phòng trọ khép kín hàng tháng với Phiếu Trọ:
+        Quy trình quản lý phòng trọ khép kín hàng tháng với Viehome:
       </Text>
 
       {STEPS.map((s, idx) => {

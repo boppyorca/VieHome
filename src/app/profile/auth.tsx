@@ -144,7 +144,7 @@ export default function AuthScreen() {
               <Cloud size={20} color="#15803D" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Đã kết nối Phiếu Trọ Cloud</Text>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Đã kết nối Viehome Cloud</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{user.email}</Text>
             </View>
           </View>

@@ -13,10 +13,10 @@ export default function ProfileAboutScreen() {
           <Building2 size={30} color="#FFF" />
         </View>
         <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 6 }}>
-          Phiếu Trọ — Quản Lý Nhà Trọ
+          Viehome — Quản Lý Nhà Trọ
         </Text>
         <Text style={{ color: colors.textMuted, fontSize: 13.5 }}>
-          Phiên bản 4.0.7 (Local-First Full Clone)
+          Phiên bản 4.0.7 (Local-First + Cloud Sync)
         </Text>
         <Text style={{ color: colors.textSecondary, fontSize: 13.5, textAlign: 'center', lineHeight: 20, marginTop: 6 }}>
           Ứng dụng quản lý phòng trọ toàn diện: quản lý nhiều dãy trọ, chốt số điện nước (cố định / bậc thang EVN 5–6 bậc / bậc thang nước TP.HCM & Hà Nội / khoán), tự động tạo hoá đơn kèm mã VietQR chuẩn Napas, gửi Zalo, theo dõi công nợ & xuất báo cáo Excel (.xlsx).

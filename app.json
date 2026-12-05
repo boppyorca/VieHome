@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "Phiếu Trọ",
-    "slug": "phieutro-clone",
+    "name": "Viehome",
+    "slug": "viehome",
+    "description": "Viehome — Ứng dụng quản lý nhà trọ & phòng trọ thông minh: chốt số điện nước OCR, hoá đơn VietQR, đối soát tự động SePay và đồng bộ Cloud.",
     "version": "4.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "phongtro",
+    "scheme": "viehome",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.phongtro.clone",
+      "bundleIdentifier": "com.viehome.app",
       "icon": "./assets/expo.icon",
       "infoPlist": {
         "NSCameraUsageDescription": "Cho phép chụp ảnh phòng và đồng hồ điện nước.",
@@ -17,7 +18,7 @@
       }
     },
     "android": {
-      "package": "com.phongtro.clone",
+      "package": "com.viehome.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

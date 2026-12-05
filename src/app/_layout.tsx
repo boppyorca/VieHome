@@ -58,7 +58,7 @@ function RootNavigator() {
         <Stack.Screen name="profile/faq" options={{ title: 'Câu hỏi thường gặp' }} />
         <Stack.Screen name="profile/support" options={{ title: 'Liên hệ hỗ trợ' }} />
         <Stack.Screen name="profile/feedback" options={{ title: 'Gửi góp ý & Báo lỗi' }} />
-        <Stack.Screen name="profile/about" options={{ title: 'Giới thiệu Phiếu Trọ' }} />
+        <Stack.Screen name="profile/about" options={{ title: 'Giới thiệu Viehome' }} />
         <Stack.Screen name="profile/auth" options={{ title: 'Tài khoản Cloud' }} />
         <Stack.Screen name="p/[token]" options={{ headerShown: false }} />
       </Stack>

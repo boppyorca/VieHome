@@ -56,7 +56,7 @@ export default function SetupScreen() {
           <View style={[styles.logoCircle, { backgroundColor: colors.primary }]}>
             <Building2 size={28} color="#FFFFFF" />
           </View>
-          <Text style={[styles.heroTitle, { color: colors.text }]}>Chào mừng đến Phiếu Trọ!</Text>
+          <Text style={[styles.heroTitle, { color: colors.text }]}>Chào mừng đến Viehome!</Text>
           <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
             Quản lý phòng trọ: chốt số điện nước, xuất hoá đơn có VietQR, gửi Zalo, theo dõi thu tiền.
           </Text>
