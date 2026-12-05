@@ -49,8 +49,16 @@ An open **Room Cycle** with `invoiceSent: true`. Account-wide default tariff edi
 _Avoid_: Locked cycle, finalized bill
 
 **Prior Debt** (`priorDebt`):
-The unpaid balance (`totalAmount - paidAmount`) carried forward automatically into the next **Room Cycle** when closing the current cycle via single or batch cycle rollover.
+The unpaid balance (`totalAmount - paidAmount`) carried forward automatically into the next **Room Cycle** when closing the current cycle via single or batch cycle rollover. A negative balance (from overpayment) becomes a **Prepaid Credit**.
 _Avoid_: Arrears, unpaid carry, balance forward
+
+**Prepaid Credit**:
+A surplus from an overpaid **Room Cycle** (`paidAmount > totalAmount`) carried forward as a deduction on the next **Room Cycle**.
+_Avoid_: Wallet balance, refund hold
+
+**Unmatched Transfer**:
+An incoming bank transfer received via SePay webhook whose memo lacks a valid **Payment Code**, held in an inbox until the **Landlord** assigns it to a **Room Cycle** as a **Payment Entry**.
+_Avoid_: Orphan payment, failed webhook
 
 ### Dispatch, Sync & Collection
 
