@@ -1,5 +1,6 @@
 import React from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { BRAND } from '@/constants/theme';
 
 interface ViehomeLogoProps {
   size?: number;
@@ -13,8 +14,8 @@ interface ViehomeLogoProps {
  */
 export function ViehomeLogo({
   size = 84,
-  color = '#FFFFFF',
-  accentCutout = '#151733',
+  color = BRAND.white,
+  accentCutout = BRAND.navy,
 }: ViehomeLogoProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 96 96" fill="none">

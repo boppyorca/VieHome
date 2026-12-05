@@ -1,16 +1,18 @@
 import React, { useEffect } from 'react';
-import { Pressable, Platform, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import Animated, {
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { ViehomeLogo } from '@/components/pt/ViehomeLogo';
+import { BRAND, FONT_DISPLAY, SPACE, TRACKING, TYPE, WEIGHT } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 
 interface WelcomeScreenProps {
@@ -20,19 +22,21 @@ interface WelcomeScreenProps {
 export function WelcomeScreen({ autoRedirect = false }: WelcomeScreenProps) {
   const router = useRouter();
   const { state } = useApp();
+  const reducedMotion = useReducedMotion();
 
-  const logoOpacity = useSharedValue(0);
-  const logoScale = useSharedValue(0.92);
-  const footerOpacity = useSharedValue(0);
+  const logoOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const logoScale = useSharedValue(reducedMotion ? 1 : 0.92);
+  const footerOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
+    if (reducedMotion) return;
     logoOpacity.value = withTiming(1, { duration: 480, easing: Easing.out(Easing.cubic) });
     logoScale.value = withTiming(1, { duration: 520, easing: Easing.out(Easing.back(1.2)) });
     footerOpacity.value = withDelay(
       180,
       withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) })
     );
-  }, [footerOpacity, logoOpacity, logoScale]);
+  }, [footerOpacity, logoOpacity, logoScale, reducedMotion]);
 
   useEffect(() => {
     if (!autoRedirect) return;
@@ -40,7 +44,7 @@ export function WelcomeScreen({ autoRedirect = false }: WelcomeScreenProps) {
       if (!state.account.hasCompletedSetup) {
         router.replace('/setup');
       } else {
-        router.replace('/(tabs)/rooms');
+        router.replace('/(tabs)/home');
       }
     }, 1500);
     return () => clearTimeout(timer);
@@ -60,7 +64,7 @@ export function WelcomeScreen({ autoRedirect = false }: WelcomeScreenProps) {
     if (!state.account.hasCompletedSetup) {
       router.replace('/setup');
     } else {
-      router.replace('/(tabs)/rooms');
+      router.replace('/(tabs)/home');
     }
   };
 
@@ -73,12 +77,12 @@ export function WelcomeScreen({ autoRedirect = false }: WelcomeScreenProps) {
         <Svg width={240} height={240} viewBox="0 0 240 240" fill="none">
           <Path
             d="M42 0C48 92 108 168 240 194V0H42Z"
-            fill="#193352"
+            fill={BRAND.navyMist}
             opacity={0.72}
           />
           <Path
             d="M112 0C124 64 172 118 240 138V0H112Z"
-            fill="#151733"
+            fill={BRAND.navy}
             opacity={0.55}
           />
         </Svg>
@@ -86,7 +90,7 @@ export function WelcomeScreen({ autoRedirect = false }: WelcomeScreenProps) {
 
       {/* Center Logo + Brand Title */}
       <Animated.View style={[styles.centerBlock, centerAnimatedStyle]}>
-        <ViehomeLogo size={88} color="#FFFFFF" accentCutout="#151733" />
+        <ViehomeLogo size={88} color={BRAND.white} accentCutout={BRAND.navy} />
         <Text style={styles.brandTitle}>Viehome</Text>
       </Animated.View>
 
@@ -107,7 +111,7 @@ export default function WelcomeRoute() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#151733',
+    backgroundColor: BRAND.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -119,35 +123,31 @@ const styles = StyleSheet.create({
   centerBlock: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 18,
+    gap: SPACE.lg,
   },
   brandTitle: {
-    color: '#FFFFFF',
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      web: 'Georgia, Cambria, "Times New Roman", serif',
-    }),
+    color: BRAND.white,
+    fontSize: TYPE.display,
+    fontWeight: WEIGHT.heavy,
+    letterSpacing: TRACKING.snug,
+    fontFamily: FONT_DISPLAY,
   },
   footerBlock: {
     position: 'absolute',
-    bottom: 48,
+    bottom: SPACE.giant,
     left: 0,
     right: 0,
     alignItems: 'center',
   },
   footerPrefix: {
     color: 'rgba(255, 255, 255, 0.78)',
-    fontSize: 15,
-    fontWeight: '400',
+    fontSize: TYPE.body,
+    fontWeight: WEIGHT.regular,
   },
   footerAuthor: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '700',
+    color: BRAND.white,
+    fontSize: TYPE.headline,
+    fontWeight: WEIGHT.bold,
     letterSpacing: 0.2,
   },
 });

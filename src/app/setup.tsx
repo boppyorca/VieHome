@@ -46,7 +46,7 @@ export default function SetupScreen() {
 
   const handleFinish = async (useDemo: boolean) => {
     await completeSetup({ useDemo, firstHouseName: houseName });
-    router.replace('/(tabs)/rooms');
+    router.replace('/(tabs)/home');
   };
 
   return (

@@ -1,31 +1,20 @@
 import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { DoorOpen, FileSpreadsheet, Gauge, UserCircle2 } from 'lucide-react-native';
+import { DoorOpen, FileSpreadsheet, Gauge, Home, UserCircle2 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/context/AppContext';
-import { isCycleMeterComplete } from '@/utils/pricing';
+import { computeHomeCycleSummary } from '@/utils/cycleSummary';
 import { SyncStatusBanner } from '@/components/pt/SyncStatusBanner';
 
 export default function TabsLayout() {
   const { state, colors } = useApp();
+  const insets = useSafeAreaInsets();
 
-  const { pendingMeterCount, unsentInvoiceCount } = useMemo(() => {
-    const roomMap = new Map(state.rooms.map((r) => [r.id, r]));
-    let pendingMeter = 0;
-    let unsent = 0;
-    for (const c of state.cycles) {
-      if (c.status !== 'open') continue;
-      const room = roomMap.get(c.roomId);
-      if (!room || room.status !== 'occupied') continue;
-      const complete = isCycleMeterComplete(c, room, state.account);
-      if (!complete) {
-        pendingMeter++;
-      } else if (!c.invoiceSent) {
-        unsent++;
-      }
-    }
-    return { pendingMeterCount: pendingMeter, unsentInvoiceCount: unsent };
-  }, [state.account, state.cycles, state.rooms]);
+  const { pendingMeterCount, unsentInvoiceCount } = useMemo(
+    () => computeHomeCycleSummary({ state, selectedHouseId: 'all' }),
+    [state]
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -39,15 +28,22 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 62,
-          paddingBottom: 8,
+          height: 56 + Math.max(insets.bottom, 8),
+          paddingBottom: Math.max(insets.bottom, 8),
           paddingTop: 6,
         },
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.brandAccent,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: 11.5, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       }}
     >
+      <Tabs.Screen
+        name="home"
+        options={{
+          title: 'Tổng quan',
+          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+        }}
+      />
       <Tabs.Screen
         name="rooms"
         options={{

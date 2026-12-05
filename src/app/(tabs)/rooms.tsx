@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus, Search, Sparkles, Users, X } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
 import { HouseFilterBar } from '@/components/pt/HouseFilterBar';
@@ -17,12 +17,26 @@ import { Room } from '@/types/models';
 
 type RoomFilter = 'all' | 'occupied' | 'vacant' | 'expiring' | 'expired';
 
+function isRoomFilter(val: string | undefined): val is RoomFilter {
+  return val === 'all' || val === 'occupied' || val === 'vacant' || val === 'expiring' || val === 'expired';
+}
+
 export default function RoomsScreen() {
   const { state, colors, selectedHouseId, seedDemoRooms } = useApp();
   const router = useRouter();
+  const params = useLocalSearchParams<{ filter?: string }>();
 
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<RoomFilter>('all');
+  const [filter, setFilter] = useState<RoomFilter>(
+    isRoomFilter(params.filter) ? params.filter : 'all'
+  );
+  const [lastParamFilter, setLastParamFilter] = useState<string | undefined>(params.filter);
+  if (params.filter !== lastParamFilter) {
+    setLastParamFilter(params.filter);
+    if (isRoomFilter(params.filter)) {
+      setFilter(params.filter);
+    }
+  }
 
   const openCycleMap = useMemo(() => {
     const map = new Map<string, (typeof state.cycles)[number]>();

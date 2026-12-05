@@ -14,17 +14,15 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, Lock, Mail, X } from 'lucide-react-native';
 import { ViehomeLogo } from '@/components/pt/ViehomeLogo';
+import { CONTROL, FONT_DISPLAY, RADIUS, SPACE, TRACKING, TYPE, WEIGHT } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 
 type AuthSheetMode = 'signin' | 'signup' | 'forgot' | null;
 
-const NAVY = '#151733';
-const OCEAN = '#184A78';
-
 export default function LoginPage() {
   const router = useRouter();
-  const { completeSetup } = useApp();
+  const { completeSetup, colors } = useApp();
   const { isConfigured, signIn, signUp, resetPassword } = useAuth();
 
   const [sheetMode, setSheetMode] = useState<AuthSheetMode>(null);
@@ -44,7 +42,7 @@ export default function LoginPage() {
 
   const handleTryDemo = async () => {
     await completeSetup({ useDemo: true });
-    router.replace('/(tabs)/rooms');
+    router.replace('/(tabs)/home');
   };
 
   const handleSubmit = async () => {
@@ -96,7 +94,7 @@ export default function LoginPage() {
         return;
       }
       setSheetMode(null);
-      router.replace('/(tabs)/rooms');
+      router.replace('/(tabs)/home');
       return;
     }
 
@@ -109,53 +107,77 @@ export default function LoginPage() {
         return;
       }
       setSheetMode(null);
-      router.replace('/(tabs)/rooms');
+      router.replace('/(tabs)/home');
     }
   };
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="dark" />
+    <View style={[styles.root, { backgroundColor: colors.surface }]}>
+      <StatusBar style={colors.isDark ? 'light' : 'dark'} />
 
       <View style={styles.container}>
-        {/* Top spacer for balanced vertical rhythm */}
         <View style={styles.topSpacer} />
 
         {/* Center Brand Lockup: Logo + Viehome wordmark */}
         <View style={styles.brandCenter}>
           <View style={styles.lockupRow}>
-            <ViehomeLogo size={54} color={OCEAN} accentCutout="#FFFFFF" />
-            <Text style={styles.wordmark}>Viehome</Text>
+            <ViehomeLogo size={54} color={colors.brandAccent} accentCutout={colors.surface} />
+            <Text style={[styles.wordmark, { color: colors.brand }]}>Viehome</Text>
           </View>
-          <Text style={styles.tagline}>Quản lý nhà trọ gọn nhẹ, minh bạch</Text>
+          <Text style={[styles.tagline, { color: colors.textSecondary }]}>
+            Quản lý nhà trọ gọn nhẹ, minh bạch
+          </Text>
         </View>
 
         {/* Bottom Action Stack */}
         <View style={styles.bottomStack}>
-          <TouchableOpacity onPress={() => void handleTryDemo()} activeOpacity={0.7}>
-            <Text style={styles.demoLink}>Dùng thử chế độ Demo 20 phòng</Text>
+          <TouchableOpacity
+            onPress={() => void handleTryDemo()}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Dùng thử chế độ Demo 20 phòng"
+            style={styles.demoLinkTouch}
+          >
+            <Text style={[styles.demoLink, { color: colors.textSecondary }]}>
+              Dùng thử chế độ Demo 20 phòng
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.primaryPill}
+            style={[styles.primaryPill, { backgroundColor: colors.brand }]}
             activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel="Bắt đầu tạo tài khoản"
             onPress={() => openSheet('signup')}
           >
-            <Text style={styles.primaryPillText}>BẮT ĐẦU</Text>
+            <Text style={[styles.primaryPillText, { color: colors.onBrand }]}>BẮT ĐẦU</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.secondaryPill}
+            style={[
+              styles.secondaryPill,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Đăng nhập tài khoản"
             onPress={() => openSheet('signin')}
           >
-            <Text style={styles.secondaryPillText}>ĐĂNG NHẬP</Text>
+            <Text style={[styles.secondaryPillText, { color: colors.brandAccent }]}>
+              ĐĂNG NHẬP
+            </Text>
           </TouchableOpacity>
 
-          <Text style={styles.legalText}>
+          <Text style={[styles.legalText, { color: colors.textMuted }]}>
             Bằng việc tiếp tục, bạn đồng ý với{' '}
-            <Text style={styles.legalLink}>Chính sách bảo mật</Text> và{' '}
-            <Text style={styles.legalLink}>Điều khoản sử dụng</Text>.
+            <Text style={[styles.legalLink, { color: colors.textSecondary }]}>
+              Chính sách bảo mật
+            </Text>{' '}
+            và{' '}
+            <Text style={[styles.legalLink, { color: colors.textSecondary }]}>
+              Điều khoản sử dụng
+            </Text>
+            .
           </Text>
         </View>
       </View>
@@ -171,78 +193,120 @@ export default function LoginPage() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
-          <Pressable style={styles.modalBackdrop} onPress={() => setSheetMode(null)} />
-          <View style={styles.sheetCard}>
+          <Pressable
+            style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]}
+            onPress={() => setSheetMode(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Đóng hộp thoại đăng nhập"
+          />
+          <View style={[styles.sheetCard, { backgroundColor: colors.surface }]}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>
+              <Text style={[styles.sheetTitle, { color: colors.brand }]}>
                 {sheetMode === 'signup'
                   ? 'Tạo tài khoản Viehome'
                   : sheetMode === 'forgot'
                     ? 'Khôi phục mật khẩu'
                     : 'Đăng nhập Viehome'}
               </Text>
-              <TouchableOpacity onPress={() => setSheetMode(null)} hitSlop={10}>
-                <X size={20} color="#64748B" />
+              <TouchableOpacity
+                onPress={() => setSheetMode(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Đóng"
+                style={styles.iconTouch}
+              >
+                <X size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputBox}>
-              <Mail size={17} color="#64748B" />
+            <View
+              style={[
+                styles.inputBox,
+                { borderColor: colors.border, backgroundColor: colors.inputBg },
+              ]}
+            >
+              <Mail size={17} color={colors.textSecondary} />
               <TextInput
                 value={email}
                 onChangeText={setEmail}
                 placeholder="Email chủ trọ"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textPlaceholder}
                 autoCapitalize="none"
                 keyboardType="email-address"
-                style={styles.inputField}
+                accessibilityLabel="Email chủ trọ"
+                style={[styles.inputField, { color: colors.text }]}
               />
             </View>
 
             {sheetMode !== 'forgot' ? (
-              <View style={styles.inputBox}>
-                <Lock size={17} color="#64748B" />
+              <View
+                style={[
+                  styles.inputBox,
+                  { borderColor: colors.border, backgroundColor: colors.inputBg },
+                ]}
+              >
+                <Lock size={17} color={colors.textSecondary} />
                 <TextInput
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Mật khẩu (tối thiểu 6 ký tự)"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={colors.textPlaceholder}
                   secureTextEntry={!showPassword}
-                  style={styles.inputField}
+                  accessibilityLabel="Mật khẩu"
+                  style={[styles.inputField, { color: colors.text }]}
                 />
-                <TouchableOpacity onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+                <TouchableOpacity
+                  onPress={() => setShowPassword((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  style={styles.iconTouch}
+                >
                   {showPassword ? (
-                    <EyeOff size={17} color="#64748B" />
+                    <EyeOff size={17} color={colors.textSecondary} />
                   ) : (
-                    <Eye size={17} color="#64748B" />
+                    <Eye size={17} color={colors.textSecondary} />
                   )}
                 </TouchableOpacity>
               </View>
             ) : null}
 
             {sheetMode === 'signup' ? (
-              <View style={styles.inputBox}>
-                <Lock size={17} color="#64748B" />
+              <View
+                style={[
+                  styles.inputBox,
+                  { borderColor: colors.border, backgroundColor: colors.inputBg },
+                ]}
+              >
+                <Lock size={17} color={colors.textSecondary} />
                 <TextInput
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="Nhập lại mật khẩu"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={colors.textPlaceholder}
                   secureTextEntry={!showPassword}
-                  style={styles.inputField}
+                  accessibilityLabel="Nhập lại mật khẩu"
+                  style={[styles.inputField, { color: colors.text }]}
                 />
               </View>
             ) : null}
 
-            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-            {infoMsg ? <Text style={styles.infoText}>{infoMsg}</Text> : null}
+            {errorMsg ? (
+              <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
+            ) : null}
+            {infoMsg ? (
+              <Text style={[styles.infoText, { color: colors.success }]}>{infoMsg}</Text>
+            ) : null}
 
             <TouchableOpacity
-              style={[styles.primaryPill, { marginTop: 4 }]}
+              style={[
+                styles.primaryPill,
+                { backgroundColor: colors.brand, opacity: submitting ? 0.65 : 1, marginTop: SPACE.xxs },
+              ]}
               disabled={submitting}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitting }}
               onPress={() => void handleSubmit()}
             >
-              <Text style={styles.primaryPillText}>
+              <Text style={[styles.primaryPillText, { color: colors.onBrand }]}>
                 {submitting
                   ? 'ĐANG XỬ LÝ...'
                   : sheetMode === 'signup'
@@ -256,16 +320,34 @@ export default function LoginPage() {
             <View style={styles.sheetSwitchRow}>
               {sheetMode === 'signin' ? (
                 <>
-                  <TouchableOpacity onPress={() => openSheet('forgot')}>
-                    <Text style={styles.switchLink}>Quên mật khẩu?</Text>
+                  <TouchableOpacity
+                    onPress={() => openSheet('forgot')}
+                    accessibilityRole="button"
+                    style={styles.linkTouch}
+                  >
+                    <Text style={[styles.switchLink, { color: colors.brandAccent }]}>
+                      Quên mật khẩu?
+                    </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => openSheet('signup')}>
-                    <Text style={styles.switchLink}>Chưa có tài khoản? Đăng ký</Text>
+                  <TouchableOpacity
+                    onPress={() => openSheet('signup')}
+                    accessibilityRole="button"
+                    style={styles.linkTouch}
+                  >
+                    <Text style={[styles.switchLink, { color: colors.brandAccent }]}>
+                      Chưa có tài khoản? Đăng ký
+                    </Text>
                   </TouchableOpacity>
                 </>
               ) : (
-                <TouchableOpacity onPress={() => openSheet('signin')}>
-                  <Text style={styles.switchLink}>Đã có tài khoản? Đăng nhập</Text>
+                <TouchableOpacity
+                  onPress={() => openSheet('signin')}
+                  accessibilityRole="button"
+                  style={styles.linkTouch}
+                >
+                  <Text style={[styles.switchLink, { color: colors.brandAccent }]}>
+                    Đã có tài khoản? Đăng nhập
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -277,100 +359,85 @@ export default function LoginPage() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
+  root: { flex: 1 },
   container: {
     flex: 1,
-    maxWidth: 440,
+    maxWidth: CONTROL.formMaxWidth,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 28,
-    paddingBottom: 38,
+    paddingHorizontal: SPACE.xxl,
+    paddingBottom: SPACE.huge,
     justifyContent: 'space-between',
   },
-  topSpacer: {
-    height: 48,
-  },
+  topSpacer: { height: SPACE.giant },
   brandCenter: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: SPACE.sm,
   },
   lockupRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: SPACE.md,
   },
   wordmark: {
-    fontSize: 40,
-    fontWeight: '800',
-    color: NAVY,
-    letterSpacing: -0.6,
-    fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      web: 'Georgia, Cambria, "Times New Roman", serif',
-    }),
+    fontSize: TYPE.wordmark,
+    fontWeight: WEIGHT.heavy,
+    letterSpacing: TRACKING.tight,
+    fontFamily: FONT_DISPLAY,
   },
   tagline: {
-    fontSize: 14.5,
-    color: '#64748B',
-    fontWeight: '500',
+    fontSize: TYPE.body,
+    fontWeight: WEIGHT.medium,
   },
   bottomStack: {
     width: '100%',
     alignItems: 'center',
-    gap: 14,
+    gap: SPACE.sm,
+  },
+  demoLinkTouch: {
+    minHeight: CONTROL.minTouch,
+    justifyContent: 'center',
+    paddingHorizontal: SPACE.sm,
   },
   demoLink: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 4,
+    fontSize: TYPE.body,
+    fontWeight: WEIGHT.semibold,
   },
   primaryPill: {
     width: '100%',
-    height: 54,
-    borderRadius: 999,
-    backgroundColor: NAVY,
+    height: CONTROL.button,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryPillText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontSize: TYPE.body,
+    fontWeight: WEIGHT.heavy,
+    letterSpacing: TRACKING.button,
   },
   secondaryPill: {
     width: '100%',
-    height: 54,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    height: CONTROL.button,
+    borderRadius: RADIUS.pill,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryPillText: {
-    color: OCEAN,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontSize: TYPE.body,
+    fontWeight: WEIGHT.heavy,
+    letterSpacing: TRACKING.button,
   },
   legalText: {
-    fontSize: 12.5,
-    color: '#94A3B8',
+    fontSize: TYPE.caption,
     textAlign: 'center',
     lineHeight: 18,
-    marginTop: 6,
-    paddingHorizontal: 12,
+    marginTop: SPACE.xs,
+    paddingHorizontal: SPACE.sm,
   },
   legalLink: {
     textDecorationLine: 'underline',
-    color: '#64748B',
   },
   modalOverlay: {
     flex: 1,
@@ -382,16 +449,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(21, 23, 51, 0.45)',
   },
   sheetCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 34,
-    gap: 14,
-    maxWidth: 480,
+    borderTopLeftRadius: RADIUS.xl,
+    borderTopRightRadius: RADIUS.xl,
+    padding: SPACE.xl,
+    paddingBottom: SPACE.xxxl,
+    gap: SPACE.sm,
+    maxWidth: CONTROL.sheetMaxWidth,
     width: '100%',
     alignSelf: 'center',
   },
@@ -399,53 +464,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: SPACE.xxs,
   },
   sheetTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: NAVY,
-    fontFamily: Platform.select({
-      ios: 'Georgia',
-      android: 'serif',
-      web: 'Georgia, Cambria, "Times New Roman", serif',
-    }),
+    fontSize: TYPE.title,
+    fontWeight: WEIGHT.heavy,
+    fontFamily: FONT_DISPLAY,
+  },
+  iconTouch: {
+    minWidth: CONTROL.minTouch,
+    minHeight: CONTROL.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 50,
-    gap: 10,
-    backgroundColor: '#F8FAFC',
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    height: CONTROL.input,
+    gap: SPACE.xs,
   },
   inputField: {
     flex: 1,
-    fontSize: 15,
-    color: NAVY,
+    fontSize: TYPE.body,
   },
   errorText: {
-    color: '#DC2626',
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: TYPE.footnote,
+    fontWeight: WEIGHT.semibold,
   },
   infoText: {
-    color: '#15803D',
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: TYPE.footnote,
+    fontWeight: WEIGHT.semibold,
   },
   sheetSwitchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 4,
+    paddingTop: SPACE.xxs,
+  },
+  linkTouch: {
+    minHeight: CONTROL.minTouch,
+    justifyContent: 'center',
   },
   switchLink: {
-    fontSize: 13.5,
-    color: OCEAN,
-    fontWeight: '600',
+    fontSize: TYPE.footnote,
+    fontWeight: WEIGHT.semibold,
   },
 });
