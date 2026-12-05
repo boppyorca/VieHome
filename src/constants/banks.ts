@@ -3,30 +3,31 @@ export interface VietBank {
   shortName: string;
   name: string;
   code: string;
+  deeplinkAppId?: string;
 }
 
 /**
  * Full Napas BIN directory matching Phiếu Trọ's BankPicker.
  */
 export const VIET_BANKS: VietBank[] = [
-  { bin: '970436', shortName: 'Vietcombank', code: 'VCB', name: 'Ngân hàng TMCP Ngoại Thương Việt Nam' },
-  { bin: '970407', shortName: 'Techcombank', code: 'TCB', name: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
-  { bin: '970422', shortName: 'MBBank', code: 'MB', name: 'Ngân hàng TMCP Quân đội' },
-  { bin: '970415', shortName: 'VietinBank', code: 'ICB', name: 'Ngân hàng TMCP Công Thương Việt Nam' },
-  { bin: '970418', shortName: 'BIDV', code: 'BIDV', name: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
-  { bin: '970405', shortName: 'Agribank', code: 'VBA', name: 'Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam' },
-  { bin: '970416', shortName: 'ACB', code: 'ACB', name: 'Ngân hàng TMCP Á Châu' },
-  { bin: '970432', shortName: 'VPBank', code: 'VPB', name: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
-  { bin: '970423', shortName: 'TPBank', code: 'TPB', name: 'Ngân hàng TMCP Tiên Phong' },
-  { bin: '970403', shortName: 'Sacombank', code: 'STB', name: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
-  { bin: '970437', shortName: 'HDBank', code: 'HDB', name: 'Ngân hàng TMCP Phát triển TP.HCM' },
-  { bin: '970441', shortName: 'VIB', code: 'VIB', name: 'Ngân hàng TMCP Quốc tế Việt Nam' },
-  { bin: '970443', shortName: 'SHB', code: 'SHB', name: 'Ngân hàng TMCP Sài Gòn – Hà Nội' },
-  { bin: '970431', shortName: 'Eximbank', code: 'EIB', name: 'Ngân hàng TMCP Xuất Nhập khẩu Việt Nam' },
-  { bin: '970426', shortName: 'MSB', code: 'MSB', name: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
-  { bin: '970448', shortName: 'OCB', code: 'OCB', name: 'Ngân hàng TMCP Phương Đông' },
-  { bin: '970449', shortName: 'LPBank', code: 'LPB', name: 'Ngân hàng TMCP Lộc Phát Việt Nam' },
-  { bin: '970440', shortName: 'SeABank', code: 'SEAB', name: 'Ngân hàng TMCP Đông Nam Á' },
+  { bin: '970436', shortName: 'Vietcombank', code: 'VCB', deeplinkAppId: 'vcb', name: 'Ngân hàng TMCP Ngoại Thương Việt Nam' },
+  { bin: '970407', shortName: 'Techcombank', code: 'TCB', deeplinkAppId: 'tcb', name: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
+  { bin: '970422', shortName: 'MBBank', code: 'MB', deeplinkAppId: 'mb', name: 'Ngân hàng TMCP Quân đội' },
+  { bin: '970415', shortName: 'VietinBank', code: 'ICB', deeplinkAppId: 'icb', name: 'Ngân hàng TMCP Công Thương Việt Nam' },
+  { bin: '970418', shortName: 'BIDV', code: 'BIDV', deeplinkAppId: 'bidv', name: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
+  { bin: '970405', shortName: 'Agribank', code: 'VBA', deeplinkAppId: 'vba', name: 'Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam' },
+  { bin: '970416', shortName: 'ACB', code: 'ACB', deeplinkAppId: 'acb', name: 'Ngân hàng TMCP Á Châu' },
+  { bin: '970432', shortName: 'VPBank', code: 'VPB', deeplinkAppId: 'vpb', name: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
+  { bin: '970423', shortName: 'TPBank', code: 'TPB', deeplinkAppId: 'tpb', name: 'Ngân hàng TMCP Tiên Phong' },
+  { bin: '970403', shortName: 'Sacombank', code: 'STB', deeplinkAppId: 'stb', name: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
+  { bin: '970437', shortName: 'HDBank', code: 'HDB', deeplinkAppId: 'hdb', name: 'Ngân hàng TMCP Phát triển TP.HCM' },
+  { bin: '970441', shortName: 'VIB', code: 'VIB', deeplinkAppId: 'vib', name: 'Ngân hàng TMCP Quốc tế Việt Nam' },
+  { bin: '970443', shortName: 'SHB', code: 'SHB', deeplinkAppId: 'shb', name: 'Ngân hàng TMCP Sài Gòn – Hà Nội' },
+  { bin: '970431', shortName: 'Eximbank', code: 'EIB', deeplinkAppId: 'eib', name: 'Ngân hàng TMCP Xuất Nhập khẩu Việt Nam' },
+  { bin: '970426', shortName: 'MSB', code: 'MSB', deeplinkAppId: 'msb', name: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
+  { bin: '970448', shortName: 'OCB', code: 'OCB', deeplinkAppId: 'ocb', name: 'Ngân hàng TMCP Phương Đông' },
+  { bin: '970449', shortName: 'LPBank', code: 'LPB', deeplinkAppId: 'lpb', name: 'Ngân hàng TMCP Lộc Phát Việt Nam' },
+  { bin: '970440', shortName: 'SeABank', code: 'SEAB', deeplinkAppId: 'seab', name: 'Ngân hàng TMCP Đông Nam Á' },
   { bin: '970425', shortName: 'ABBank', code: 'ABB', name: 'Ngân hàng TMCP An Bình' },
   { bin: '970428', shortName: 'NamABank', code: 'NAB', name: 'Ngân hàng TMCP Nam Á' },
   { bin: '970409', shortName: 'BacABank', code: 'BAB', name: 'Ngân hàng TMCP Bắc Á' },

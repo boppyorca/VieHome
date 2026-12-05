@@ -24,6 +24,7 @@ import {
   createInitialDatabaseState,
 } from '@/utils/demoSeed';
 import { buildCycleDatesForMonth, generateId, getNextYearMonth } from '@/utils/format';
+import { generatePaymentCode } from '@/utils/paymentCode';
 import { recalculateCycle } from '@/utils/pricing';
 import { AppPalette, resolvePalette, useResolvedSystemScheme } from '@/constants/colors';
 import { syncScheduledNotifications } from '@/utils/notifications';
@@ -171,6 +172,8 @@ export interface AppContextValue {
     houseFilter: string | 'all' | 'unassigned'
   ) => Promise<{ openedCount: number; skippedCount: number }>;
   batchMarkInvoicesSent: (cycleIds: string[]) => Promise<number>;
+  assignUnmatchedTransfer: (transferId: string, cycleId: string) => Promise<void>;
+  dismissUnmatchedTransfer: (transferId: string) => Promise<void>;
 
   // Feedback & Backup
   submitFeedback: (topic: 'bug' | 'feature' | 'other', content: string) => Promise<void>;
@@ -709,8 +712,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           now.getMonth() + 1,
           newRoom.collectDay
         );
+        const firstCycleId = generateId('cycle');
         const rawCyc: RoomCycle = {
-          id: generateId('cycle'),
+          id: firstCycleId,
           roomId: newRoom.id,
           ...dates,
           tenantName: newRoom.tenantName,
@@ -746,6 +750,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           status: 'open',
           vacatedAt: null,
           notes: '',
+          paymentCode: generatePaymentCode(firstCycleId),
         };
         newCycle = recalculateCycle(rawCyc, newRoom, state.account);
       }
@@ -1309,8 +1314,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           c.id === curCycle.id ? { ...c, status: 'closed' as const } : c
         );
 
+        const nextCycleId = generateId('cycle');
         const rawNext: RoomCycle = {
-          id: generateId('cycle'),
+          id: nextCycleId,
           roomId: room.id,
           cycleMonth: nextDates.cycleMonth,
           cycleLabel: nextDates.cycleLabel,
@@ -1350,6 +1356,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           status: 'open',
           vacatedAt: null,
           notes: '',
+          paymentCode: generatePaymentCode(nextCycleId),
         };
 
         const calcNext = recalculateCycle(rawNext, updatedRoom, prev.account);
@@ -1451,6 +1458,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [persist, enqueueMutation]
   );
 
+  const assignUnmatchedTransfer = useCallback(
+    async (transferId: string, cycleId: string) => {
+      const transfer = (state.unmatchedTransfers ?? []).find((t) => t.id === transferId);
+      if (!transfer) return;
+      const nowIso = new Date().toISOString();
+      const entryId = generateId('pay');
+
+      const snap = await persist((prev) => ({
+        ...prev,
+        cycles: prev.cycles.map((c) =>
+          c.id === cycleId
+            ? {
+                ...c,
+                paidAmount: c.paidAmount + transfer.amount,
+                paidAt: nowIso,
+                invoiceSent: true,
+              }
+            : c
+        ),
+        unmatchedTransfers: (prev.unmatchedTransfers ?? []).map((t) =>
+          t.id === transferId ? { ...t, assignedCycleId: cycleId, assignedAt: nowIso } : t
+        ),
+      }));
+
+      await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      await enqueueMutation('assign_unmatched_transfer', {
+        transferId,
+        cycleId,
+        entryId,
+        amount: transfer.amount,
+        sepayTxId: transfer.sepayTxId,
+        referenceCode: transfer.referenceCode,
+      });
+    },
+    [persist, enqueueMutation, state.unmatchedTransfers]
+  );
+
+  const dismissUnmatchedTransfer = useCallback(
+    async (transferId: string) => {
+      await persist((prev) => ({
+        ...prev,
+        unmatchedTransfers: (prev.unmatchedTransfers ?? []).map((t) =>
+          t.id === transferId ? { ...t, dismissed: true } : t
+        ),
+      }));
+      await enqueueMutation('dismiss_unmatched_transfer', { transferId });
+    },
+    [persist, enqueueMutation]
+  );
+
   const submitFeedback = useCallback(
     async (topic: 'bug' | 'feature' | 'other', content: string) => {
       await persist((prev) => ({
@@ -1541,6 +1598,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       openNextRoomCycle,
       batchOpenNextCycles,
       batchMarkInvoicesSent,
+      assignUnmatchedTransfer,
+      dismissUnmatchedTransfer,
       submitFeedback,
       exportBackupJson,
       importBackupJson,
@@ -1592,6 +1651,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       openNextRoomCycle,
       batchOpenNextCycles,
       batchMarkInvoicesSent,
+      assignUnmatchedTransfer,
+      dismissUnmatchedTransfer,
       submitFeedback,
       exportBackupJson,
       importBackupJson,

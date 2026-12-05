@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,10 +28,17 @@ import {
 import { BatchRolloverModal } from '@/components/pt/BatchRolloverModal';
 import { isCycleMeterComplete } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
-import { Room, RoomCycle } from '@/types/models';
+import { Room, RoomCycle, UnmatchedTransfer } from '@/types/models';
 
 export default function CollectScreen() {
-  const { state, colors, selectedHouseId, recordFullPayment } = useApp();
+  const {
+    state,
+    colors,
+    selectedHouseId,
+    recordFullPayment,
+    assignUnmatchedTransfer,
+    dismissUnmatchedTransfer,
+  } = useApp();
   const router = useRouter();
 
   const [tabMode, setTabMode] = useState<'meter' | 'collect'>('meter');
@@ -43,6 +51,15 @@ export default function CollectScreen() {
   );
   const [vacateTarget, setVacateTarget] = useState<{ room: Room; cycle: RoomCycle } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<UnmatchedTransfer | null>(null);
+
+  const openUnmatched = useMemo(
+    () =>
+      (state.unmatchedTransfers ?? []).filter(
+        (t) => !t.dismissed && t.assignedCycleId === null
+      ),
+    [state.unmatchedTransfers]
+  );
 
   const items = useMemo(() => {
     const cycleByRoom = new Map<string, RoomCycle>();
@@ -150,6 +167,75 @@ export default function CollectScreen() {
             </Text>
           </View>
         </TouchableOpacity>
+
+        {openUnmatched.length > 0 ? (
+          <View
+            style={{
+              backgroundColor: '#FFFBEB',
+              borderColor: '#F59E0B',
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: 12,
+              gap: 8,
+            }}
+          >
+            <Text style={{ color: '#92400E', fontWeight: '800', fontSize: 13.5 }}>
+              Giao dịch chờ gán phòng ({openUnmatched.length})
+            </Text>
+            {openUnmatched.map((tx) => (
+              <View
+                key={tx.id}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 10,
+                  padding: 10,
+                  borderWidth: 1,
+                  borderColor: '#FDE68A',
+                  gap: 6,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontWeight: '800', color: '#15803D', fontSize: 14 }}>
+                    +{formatVnd(tx.amount)}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: '#64748B' }}>{tx.gateway}</Text>
+                </View>
+                <Text style={{ fontSize: 12.5, color: '#334155' }} numberOfLines={2}>
+                  {tx.content || 'Không có nội dung chuyển khoản'}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => setAssignTarget(tx)}
+                    style={{
+                      flex: 1,
+                      backgroundColor: colors.primary,
+                      borderRadius: 8,
+                      paddingVertical: 7,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12.5 }}>
+                      Gán vào phòng
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void dismissUnmatchedTransfer(tx.id)}
+                    style={{
+                      borderColor: '#CBD5E1',
+                      borderWidth: 1,
+                      borderRadius: 8,
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#64748B', fontWeight: '600', fontSize: 12.5 }}>Ẩn</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {/* Primary Mode Switcher */}
         <View style={[styles.segmented, { backgroundColor: colors.surfaceSecondary }]}>
@@ -480,6 +566,79 @@ export default function CollectScreen() {
           );
         }}
       />
+
+      <Modal
+        visible={Boolean(assignTarget)}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setAssignTarget(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              maxHeight: '75%',
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: 18,
+              borderTopRightRadius: 18,
+              padding: 16,
+              gap: 10,
+            }}
+          >
+            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
+              Chọn phòng để gán +{assignTarget ? formatVnd(assignTarget.amount) : ''}
+            </Text>
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {items.map(({ room, cycle, remaining }) => (
+                <TouchableOpacity
+                  key={cycle.id}
+                  onPress={() => {
+                    if (!assignTarget) return;
+                    void assignUnmatchedTransfer(assignTarget.id, cycle.id);
+                    setAssignTarget(null);
+                  }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 10,
+                    padding: 12,
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View>
+                    <Text style={{ fontWeight: '700', color: colors.text }}>
+                      {room.roomCode} · {room.tenantName}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>
+                      Kỳ {cycle.cycleLabel} · Còn thiếu {formatVnd(remaining)}
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.primary, fontWeight: '700' }}>Chọn</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              onPress={() => setAssignTarget(null)}
+              style={{
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 10,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: colors.textSecondary, fontWeight: '700' }}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

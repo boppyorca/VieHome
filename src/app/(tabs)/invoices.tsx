@@ -16,6 +16,7 @@ import { HouseFilterBar } from '@/components/pt/HouseFilterBar';
 import { isCycleMeterComplete } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
 import { buildInvoiceZaloMessage, resolvePayoutBank } from '@/utils/vietqr';
+import { buildPublicInvoiceShareUrl } from '@/services/publicInvoice';
 
 type InvoiceFilter = 'unsent' | 'sent' | 'pending_meter';
 
@@ -69,6 +70,7 @@ export default function InvoicesScreen() {
       room: item.room,
       cycle: item.cycle,
       bank: item.bank,
+      publicUrl: buildPublicInvoiceShareUrl(item.cycle.publicToken),
     });
     await Clipboard.setStringAsync(text);
     await markInvoiceSent(item.cycle.id, true);

@@ -1,6 +1,7 @@
 import type { AccountSettings, Room, RoomCycle } from '@/types/models';
 import { buildCycleDatesForMonth, getNextYearMonth } from '@/utils/format';
 import { isCycleMeterComplete, recalculateCycle } from '@/utils/pricing';
+import { generatePaymentCode } from '@/utils/paymentCode';
 
 export interface BatchRolloverReadyItem {
   room: Room;
@@ -124,6 +125,7 @@ export function buildNextCycleFromPrevious(
     status: 'open',
     vacatedAt: null,
     notes: '',
+    paymentCode: generatePaymentCode(nextCycleId),
   };
 
   return {

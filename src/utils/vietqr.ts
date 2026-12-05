@@ -39,7 +39,46 @@ export function resolvePayoutBank(
 }
 
 export function buildTransferContent(room: Room, cycle: RoomCycle): string {
-  return sanitizeVietQrAddInfo(`Tien phong ${room.roomCode} T${cycle.cycleLabel.replace('/', ' ')}`);
+  const codePrefix = cycle.paymentCode ? `${cycle.paymentCode} ` : '';
+  return sanitizeVietQrAddInfo(
+    `${codePrefix}Tien phong ${room.roomCode} T${cycle.cycleLabel.replace('/', ' ')}`
+  );
+}
+
+/**
+ * Build dl.vietqr.io bank-app deeplink URL.
+ */
+export function buildVietQrDeeplinkUrl(params: {
+  appId: string;
+  bankBin: string;
+  accountNumber: string;
+  accountName?: string;
+  amount: number;
+  addInfo: string;
+  returnUrl?: string;
+}): string | null {
+  const bankMeta = findBankByBin(params.bankBin.trim());
+  const acc = params.accountNumber.replace(/\s+/g, '');
+  if (!bankMeta || !acc) return null;
+
+  const bankSlug = (bankMeta.deeplinkAppId ?? bankMeta.code).toLowerCase();
+  const query = new URLSearchParams();
+  query.set('app', params.appId);
+  query.set('ba', `${acc}@${bankSlug}`);
+  if (params.amount > 0) {
+    query.set('am', String(Math.round(params.amount)));
+  }
+  const cleanInfo = sanitizeVietQrAddInfo(params.addInfo);
+  if (cleanInfo) {
+    query.set('tn', cleanInfo);
+  }
+  if (params.accountName?.trim()) {
+    query.set('bn', sanitizeVietQrAddInfo(params.accountName.toUpperCase()));
+  }
+  if (params.returnUrl?.trim()) {
+    query.set('url', params.returnUrl.trim());
+  }
+  return `https://dl.vietqr.io/pay?${query.toString()}`;
 }
 
 /**
@@ -80,8 +119,9 @@ export function buildInvoiceZaloMessage(params: {
   room: Room;
   cycle: RoomCycle;
   bank: BankConfig | null;
+  publicUrl?: string | null;
 }): string {
-  const { houseName, room, cycle, bank } = params;
+  const { houseName, room, cycle, bank, publicUrl } = params;
   const remaining = Math.max(0, cycle.totalAmount - cycle.paidAmount);
   const lines: string[] = [];
 
@@ -137,6 +177,11 @@ export function buildInvoiceZaloMessage(params: {
       lines.push(`Chủ TK: ${bank.bankAccountName.toUpperCase()}`);
     }
     lines.push(`Nội dung CK: ${addInfo}`);
+  }
+
+  if (publicUrl) {
+    lines.push('------------------------------');
+    lines.push(`Xem chi tiết & quét QR nhanh: ${publicUrl}`);
   }
 
   return lines.join('\n');
