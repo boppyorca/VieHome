@@ -13,6 +13,8 @@ import {
   AppDatabaseState,
   ExtraFeeItem,
   House,
+  OutboxMutation,
+  OutboxOpType,
   Room,
   RoomCycle,
 } from '@/types/models';
@@ -28,8 +30,20 @@ import { syncScheduledNotifications } from '@/utils/notifications';
 import { useAuth } from '@/context/AuthContext';
 import { getSupabaseClient } from '@/services/supabase';
 import { fetchCloudSnapshot, pushLocalStateToCloud } from '@/services/cloudSync';
+import {
+  enqueueOutboxMutation,
+  getNextPendingMutation,
+  markMutationPending,
+  markMutationRejected,
+  markMutationSyncing,
+  removeMutation,
+  retryAllRejectedMutations,
+  retryMutation,
+} from '@/utils/outboxQueue';
+import { executeOutboxMutation } from '@/services/outboxExecutor';
 
 const STORAGE_KEY = '@phongtro:db_v1';
+const OUTBOX_STORAGE_KEY = '@phongtro:outbox_v1';
 
 export interface AddOrUpdateRoomInput {
   houseId: string | null;
@@ -70,6 +84,11 @@ export interface AppContextValue {
   cloudSyncing: boolean;
   cloudSyncError: string | null;
   resyncFromCloud: () => Promise<void>;
+  outbox: OutboxMutation[];
+  flushOutbox: () => Promise<void>;
+  retryOutboxMutation: (id: string) => Promise<void>;
+  retryAllRejected: () => Promise<void>;
+  discardOutboxMutation: (id: string) => Promise<void>;
   state: AppDatabaseState;
   colors: AppPalette;
   selectedHouseId: string | 'all' | 'unassigned';
@@ -158,6 +177,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [outbox, setOutbox] = useState<OutboxMutation[]>([]);
+  const outboxRef = useRef<OutboxMutation[]>([]);
+  useEffect(() => {
+    outboxRef.current = outbox;
+  }, [outbox]);
+  const isFlushingRef = useRef(false);
   const [state, setState] = useState<AppDatabaseState>(() => createInitialDatabaseState());
   const stateRef = useRef<AppDatabaseState>(state);
   useEffect(() => {
@@ -177,6 +202,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       try {
+        const rawOutbox = await AsyncStorage.getItem(OUTBOX_STORAGE_KEY);
+        if (rawOutbox && mounted) {
+          const parsedOutbox = JSON.parse(rawOutbox) as OutboxMutation[];
+          if (Array.isArray(parsedOutbox)) {
+            setOutbox(parsedOutbox);
+            outboxRef.current = parsedOutbox;
+          }
+        }
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw && mounted) {
           const parsed = JSON.parse(raw) as Partial<AppDatabaseState>;
@@ -310,6 +343,80 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await hydrateForUser(user.id, user.email ?? '');
   }, [user, hydrateForUser]);
 
+  const persistOutbox = useCallback(async (updater: (prev: OutboxMutation[]) => OutboxMutation[]) => {
+    const next = updater(outboxRef.current);
+    outboxRef.current = next;
+    setOutbox(next);
+    try {
+      await AsyncStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {
+      console.warn('Failed to persist outbox:', e);
+    }
+    return next;
+  }, []);
+
+  const flushOutbox = useCallback(async () => {
+    const client = getSupabaseClient();
+    if (!client || !user || isFlushingRef.current) return;
+    isFlushingRef.current = true;
+    try {
+      while (true) {
+        const next = getNextPendingMutation(outboxRef.current);
+        if (!next) break;
+        await persistOutbox((prev) => markMutationSyncing(prev, next.id));
+        const res = await executeOutboxMutation(client, user.id, next);
+        if (res.ok) {
+          await persistOutbox((prev) => removeMutation(prev, next.id));
+        } else if (res.retryable) {
+          await persistOutbox((prev) => markMutationPending(prev, next.id, res.errorMessage));
+          break;
+        } else {
+          await persistOutbox((prev) =>
+            markMutationRejected(prev, next.id, res.errorMessage ?? 'Máy chủ từ chối thay đổi')
+          );
+        }
+      }
+    } finally {
+      isFlushingRef.current = false;
+    }
+  }, [user, persistOutbox]);
+
+  const enqueueMutation = useCallback(
+    async (opType: OutboxOpType, payload: Record<string, unknown>) => {
+      if (!user) return;
+      const id = generateId('mut');
+      await persistOutbox((prev) => enqueueOutboxMutation(prev, opType, payload, id));
+      void flushOutbox();
+    },
+    [user, persistOutbox, flushOutbox]
+  );
+
+  const retryOutboxMutation = useCallback(
+    async (id: string) => {
+      await persistOutbox((prev) => retryMutation(prev, id));
+      await flushOutbox();
+    },
+    [persistOutbox, flushOutbox]
+  );
+
+  const retryAllRejected = useCallback(async () => {
+    await persistOutbox((prev) => retryAllRejectedMutations(prev));
+    await flushOutbox();
+  }, [persistOutbox, flushOutbox]);
+
+  const discardOutboxMutation = useCallback(
+    async (id: string) => {
+      await persistOutbox((prev) => removeMutation(prev, id));
+    },
+    [persistOutbox]
+  );
+
+  useEffect(() => {
+    if (isReady && user && outboxRef.current.some((m) => m.status === 'pending')) {
+      void flushOutbox();
+    }
+  }, [isReady, user, flushOutbox]);
+
   const completeSetup = useCallback(
     async (opts: { useDemo: boolean; firstHouseName?: string }) => {
       if (opts.useDemo) {
@@ -412,8 +519,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
       });
       await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      await enqueueMutation('upsert_profile', { account: snap.account });
     },
-    [persist]
+    [persist, enqueueMutation]
   );
 
   const refreshUnsentCycleUtilityRates = useCallback(async () => {
@@ -458,9 +566,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         houses: [...prev.houses, newHouse],
       }));
+      await enqueueMutation('upsert_house', { house: newHouse });
       return { ok: true, house: newHouse };
     },
-    [persist]
+    [persist, enqueueMutation]
   );
 
   const updateHouse = useCallback(
@@ -468,13 +577,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (patch.name !== undefined && !patch.name.trim()) {
         return { ok: false, error: 'Nhập tên nhà trọ.' };
       }
-      await persist((prev) => ({
+      const snap = await persist((prev) => ({
         ...prev,
         houses: prev.houses.map((h) => (h.id === houseId ? { ...h, ...patch } : h)),
       }));
+      const updated = snap.houses.find((h) => h.id === houseId);
+      if (updated) await enqueueMutation('upsert_house', { house: updated });
       return { ok: true };
     },
-    [persist]
+    [persist, enqueueMutation]
   );
 
   const archiveHouse = useCallback(
@@ -1040,14 +1151,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
 
       await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      const updatedCycle = snap.cycles.find((c) => c.id === openCycle.id);
+      if (updatedCycle) {
+        await enqueueMutation('upsert_cycle', { cycle: updatedCycle });
+      }
       return { ok: true, warningResend };
     },
-    [persist, state.cycles, state.rooms]
+    [persist, enqueueMutation, state.cycles, state.rooms]
   );
 
   const removeMeterPhoto = useCallback(
     async (roomId: string, meter: 'electric' | 'water') => {
-      await persist((prev) => ({
+      const snap = await persist((prev) => ({
         ...prev,
         cycles: prev.cycles.map((c) => {
           if (c.roomId !== roomId || c.status !== 'open') return c;
@@ -1056,13 +1171,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : { ...c, waterPhotoUri: null };
         }),
       }));
+      const updatedCycle = snap.cycles.find((c) => c.roomId === roomId && c.status === 'open');
+      if (updatedCycle) {
+        await enqueueMutation('upsert_cycle', { cycle: updatedCycle });
+      }
     },
-    [persist]
+    [persist, enqueueMutation]
   );
 
   const markInvoiceSent = useCallback(
     async (cycleId: string, sent = true) => {
-      await persist((prev) => ({
+      const snap = await persist((prev) => ({
         ...prev,
         cycles: prev.cycles.map((c) =>
           c.id === cycleId
@@ -1070,12 +1189,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : c
         ),
       }));
+      const updatedCycle = snap.cycles.find((c) => c.id === cycleId);
+      if (updatedCycle) {
+        await enqueueMutation('upsert_cycle', { cycle: updatedCycle });
+      }
     },
-    [persist]
+    [persist, enqueueMutation]
   );
 
   const recordFullPayment = useCallback(
     async (cycleId: string) => {
+      const cyc = state.cycles.find((c) => c.id === cycleId);
+      const addedAmount = cyc ? Math.max(0, cyc.totalAmount - cyc.paidAmount) : 0;
+      const nowIso = new Date().toISOString();
       const snap = await persist((prev) => ({
         ...prev,
         cycles: prev.cycles.map((c) =>
@@ -1083,15 +1209,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...c,
                 paidAmount: c.totalAmount,
-                paidAt: new Date().toISOString(),
+                paidAt: nowIso,
                 invoiceSent: true,
               }
             : c
         ),
       }));
       await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      if (addedAmount > 0) {
+        await enqueueMutation('add_payment_entry', {
+          entryId: generateId('pay'),
+          cycleId,
+          amount: addedAmount,
+          source: 'manual',
+          note: 'Đánh dấu thu đủ',
+          paidAt: nowIso,
+        });
+      }
     },
-    [persist]
+    [persist, enqueueMutation, state.cycles]
   );
 
   const recordPartialPayment = useCallback(
@@ -1106,6 +1242,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: `Không vượt quá ${remaining.toLocaleString('vi-VN')} đ còn lại.` };
       }
 
+      const nowIso = new Date().toISOString();
       const snap = await persist((prev) => ({
         ...prev,
         cycles: prev.cycles.map((c) =>
@@ -1113,16 +1250,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...c,
                 paidAmount: c.paidAmount + addedAmount,
-                paidAt: new Date().toISOString(),
+                paidAt: nowIso,
                 invoiceSent: true,
               }
             : c
         ),
       }));
       await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      await enqueueMutation('add_payment_entry', {
+        entryId: generateId('pay'),
+        cycleId,
+        amount: addedAmount,
+        source: 'manual',
+        note: 'Thu một phần',
+        paidAt: nowIso,
+      });
       return { ok: true };
     },
-    [persist, state.cycles]
+    [persist, enqueueMutation, state.cycles]
   );
 
   const openNextRoomCycle = useCallback(
@@ -1139,7 +1284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         curCycle.currElectric !== null ? curCycle.currElectric : curCycle.prevElectric;
       const newBaselineWater =
         curCycle.currWater !== null ? curCycle.currWater : curCycle.prevWater;
-      const carriedDebt = Math.max(0, curCycle.totalAmount - curCycle.paidAmount);
+      const carriedDebt = curCycle.totalAmount - curCycle.paidAmount;
 
       const nextYm = getNextYearMonth(curCycle.cycleMonth);
       const nextDates = buildCycleDatesForMonth(nextYm.year, nextYm.month, room.collectDay);
@@ -1209,9 +1354,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
 
       await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      const openedCycle = snap.cycles.find((c) => c.roomId === roomId && c.status === 'open');
+      if (openedCycle) {
+        await enqueueMutation('open_next_cycle', { roomId, nextCycle: openedCycle });
+      }
       return { ok: true, carriedDebt };
     },
-    [persist, state.cycles, state.rooms]
+    [persist, enqueueMutation, state.cycles, state.rooms]
   );
 
   const submitFeedback = useCallback(
@@ -1308,12 +1457,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cloudSyncing,
       cloudSyncError,
       resyncFromCloud,
+      outbox,
+      flushOutbox,
+      retryOutboxMutation,
+      retryAllRejected,
+      discardOutboxMutation,
     }),
     [
       isReady,
       cloudSyncing,
       cloudSyncError,
       resyncFromCloud,
+      outbox,
+      flushOutbox,
+      retryOutboxMutation,
+      retryAllRejected,
+      discardOutboxMutation,
       state,
       colors,
       selectedHouseId,

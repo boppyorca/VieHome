@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
+import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { DoorOpen, FileSpreadsheet, Gauge, UserCircle2 } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
 import { isCycleMeterComplete } from '@/utils/pricing';
+import { SyncStatusBanner } from '@/components/pt/SyncStatusBanner';
 
 export default function TabsLayout() {
   const { state, colors } = useApp();
@@ -26,7 +28,9 @@ export default function TabsLayout() {
   }, [state.account, state.cycles, state.rooms]);
 
   return (
-    <Tabs
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SyncStatusBanner />
+      <Tabs
       screenOptions={{
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
@@ -74,6 +78,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <UserCircle2 color={color} size={size} />,
         }}
       />
-    </Tabs>
+      </Tabs>
+    </View>
   );
 }
