@@ -8,9 +8,17 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Camera, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import { isCycleMeterComplete } from '@/utils/pricing';
+import { checkMeterAnomaly, getHistoricalUsages } from '@/utils/anomalyGuard';
+import {
+  compressMeterPhoto,
+  extractMeterDigitsWithOcr,
+  uploadMeterProofAndCleanup,
+} from '@/services/meterOcrAndProof';
 import { Room, RoomCycle } from '@/types/models';
 
 export default function WalkScreen() {
@@ -96,7 +104,8 @@ function WalkRoomStep({
   onPrev: () => void;
   onNext: () => void;
 }) {
-  const { colors, saveMeterReading } = useApp();
+  const { state, colors, saveMeterReading } = useApp();
+  const { user } = useAuth();
   const [elecStr, setElecStr] = useState(
     cycle.currElectric !== null ? String(cycle.currElectric) : ''
   );
@@ -104,6 +113,57 @@ function WalkRoomStep({
     cycle.currWater !== null ? String(cycle.currWater) : ''
   );
   const [error, setError] = useState('');
+
+  const parsedElec = elecStr.trim() === '' ? null : parseInt(elecStr.replace(/[^\d]/g, ''), 10);
+  const parsedWater = waterStr.trim() === '' ? null : parseInt(waterStr.replace(/[^\d]/g, ''), 10);
+
+  const elecAnomaly = useMemo(
+    () =>
+      checkMeterAnomaly({
+        prevReading: cycle.prevElectric,
+        currReading: parsedElec !== null && !Number.isNaN(parsedElec) ? parsedElec : null,
+        historicalUsages: getHistoricalUsages(state.cycles, room.id, 'electric'),
+        meterLabel: 'điện',
+        unitLabel: 'kWh',
+      }),
+    [cycle.prevElectric, parsedElec, room.id, state.cycles]
+  );
+
+  const waterAnomaly = useMemo(
+    () =>
+      room.trackWaterMeter
+        ? checkMeterAnomaly({
+            prevReading: cycle.prevWater,
+            currReading: parsedWater !== null && !Number.isNaN(parsedWater) ? parsedWater : null,
+            historicalUsages: getHistoricalUsages(state.cycles, room.id, 'water'),
+            meterLabel: 'nước',
+            unitLabel: 'm³',
+          })
+        : null,
+    [cycle.prevWater, parsedWater, room.id, room.trackWaterMeter, state.cycles]
+  );
+
+  const captureOcr = async (meter: 'electric' | 'water') => {
+    const p = await ImagePicker.requestCameraPermissionsAsync();
+    if (!p.granted) return;
+    const res = await ImagePicker.launchCameraAsync({ quality: 0.75 });
+    if (res.canceled || !res.assets[0]) return;
+    const compressed = await compressMeterPhoto(res.assets[0].uri);
+    if (user) {
+      void uploadMeterProofAndCleanup({
+        userId: user.id,
+        roomId: room.id,
+        cycleId: cycle.id,
+        meterType: meter,
+        compressedUri: compressed.uri,
+      });
+    }
+    const ocr = await extractMeterDigitsWithOcr(compressed.base64, meter);
+    if (ocr.reading !== null) {
+      if (meter === 'electric') setElecStr(String(ocr.reading));
+      else setWaterStr(String(ocr.reading));
+    }
+  };
 
   const handleSaveAndNext = async () => {
     const eVal = elecStr.trim() === '' ? null : parseInt(elecStr.replace(/[^\d]/g, ''), 10);
@@ -136,9 +196,15 @@ function WalkRoomStep({
       </View>
 
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={{ color: colors.textSecondary, fontWeight: '700', fontSize: 13 }}>
-          ⚡ CHỈ SỐ ĐIỆN MỚI (Số cũ: {cycle.prevElectric})
-        </Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: colors.textSecondary, fontWeight: '700', fontSize: 13 }}>
+            ⚡ CHỈ SỐ ĐIỆN MỚI (Số cũ: {cycle.prevElectric})
+          </Text>
+          <TouchableOpacity onPress={() => void captureOcr('electric')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Camera size={15} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>Chụp OCR</Text>
+          </TouchableOpacity>
+        </View>
         <TextInput
           value={elecStr}
           onChangeText={setElecStr}
@@ -147,12 +213,23 @@ function WalkRoomStep({
           placeholderTextColor={colors.textMuted}
           style={[styles.bigInput, { color: colors.text, backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
         />
+        {elecAnomaly ? (
+          <View style={{ backgroundColor: '#FFFBEB', borderColor: '#F59E0B', borderWidth: 1, borderRadius: 8, padding: 8 }}>
+            <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '600' }}>{elecAnomaly.message}</Text>
+          </View>
+        ) : null}
 
         {room.trackWaterMeter && (
           <>
-            <Text style={{ color: colors.textSecondary, fontWeight: '700', fontSize: 13, marginTop: 8 }}>
-              💧 CHỈ SỐ NƯỚC MỚI (Số cũ: {cycle.prevWater})
-            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+              <Text style={{ color: colors.textSecondary, fontWeight: '700', fontSize: 13 }}>
+                💧 CHỈ SỐ NƯỚC MỚI (Số cũ: {cycle.prevWater})
+              </Text>
+              <TouchableOpacity onPress={() => void captureOcr('water')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Camera size={15} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>Chụp OCR</Text>
+              </TouchableOpacity>
+            </View>
             <TextInput
               value={waterStr}
               onChangeText={setWaterStr}
@@ -161,6 +238,11 @@ function WalkRoomStep({
               placeholderTextColor={colors.textMuted}
               style={[styles.bigInput, { color: colors.text, backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
             />
+            {waterAnomaly ? (
+              <View style={{ backgroundColor: '#FFFBEB', borderColor: '#F59E0B', borderWidth: 1, borderRadius: 8, padding: 8 }}>
+                <Text style={{ color: '#B45309', fontSize: 12, fontWeight: '600' }}>{waterAnomaly.message}</Text>
+              </View>
+            ) : null}
           </>
         )}
 

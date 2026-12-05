@@ -20,7 +20,7 @@ import { buildInvoiceZaloMessage, resolvePayoutBank } from '@/utils/vietqr';
 type InvoiceFilter = 'unsent' | 'sent' | 'pending_meter';
 
 export default function InvoicesScreen() {
-  const { state, colors, selectedHouseId, markInvoiceSent } = useApp();
+  const { state, colors, selectedHouseId, markInvoiceSent, batchMarkInvoicesSent } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<InvoiceFilter>('unsent');
 
@@ -124,6 +124,43 @@ export default function InvoicesScreen() {
             );
           })}
         </View>
+
+        {tab === 'unsent' && unsentList.length > 0 ? (
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert(
+                `Đánh dấu đã gửi ${unsentList.length} hoá đơn?`,
+                'Toàn bộ hoá đơn đã chốt đủ chỉ số sẽ chuyển sang mục Đã gửi.',
+                [
+                  { text: 'Huỷ', style: 'cancel' },
+                  {
+                    text: 'Đánh dấu đã gửi',
+                    onPress: () => {
+                      void batchMarkInvoicesSent(unsentList.map((i) => i.cycle.id));
+                    },
+                  },
+                ]
+              );
+            }}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.primary,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                marginBottom: 10,
+              },
+            ]}
+          >
+            <Check size={15} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>
+              Đánh dấu đã gửi tất cả ({unsentList.length})
+            </Text>
+          </TouchableOpacity>
+        ) : null}
 
         {activeList.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>

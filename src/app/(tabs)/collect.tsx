@@ -24,6 +24,7 @@ import {
   PartialPaymentModal,
   VacateRoomModal,
 } from '@/components/pt/ActionSheets';
+import { BatchRolloverModal } from '@/components/pt/BatchRolloverModal';
 import { isCycleMeterComplete } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
 import { Room, RoomCycle } from '@/types/models';
@@ -41,6 +42,7 @@ export default function CollectScreen() {
     null
   );
   const [vacateTarget, setVacateTarget] = useState<{ room: Room; cycle: RoomCycle } | null>(null);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   const items = useMemo(() => {
     const cycleByRoom = new Map<string, RoomCycle>();
@@ -125,6 +127,29 @@ export default function CollectScreen() {
             </View>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          onPress={() => setBatchModalOpen(true)}
+          style={[
+            styles.quickCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.primary,
+              borderWidth: 1,
+              marginBottom: 4,
+            },
+          ]}
+        >
+          <RotateCw size={18} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.quickCardTitle, { color: colors.primary }]}>
+              Mở kỳ mới cho cả nhà trọ
+            </Text>
+            <Text style={[styles.quickCardSub, { color: colors.textSecondary }]}>
+              {doneMeterItems.length} phòng đủ chỉ số sẵn sàng · {pendingMeterItems.length} phòng giữ nguyên
+            </Text>
+          </View>
+        </TouchableOpacity>
 
         {/* Primary Mode Switcher */}
         <View style={[styles.segmented, { backgroundColor: colors.surfaceSecondary }]}>
@@ -443,6 +468,17 @@ export default function CollectScreen() {
         room={vacateTarget?.room ?? null}
         cycle={vacateTarget?.cycle}
         onClose={() => setVacateTarget(null)}
+      />
+
+      <BatchRolloverModal
+        visible={batchModalOpen}
+        onClose={() => setBatchModalOpen(false)}
+        onCompleted={({ openedCount, skippedCount }) => {
+          Alert.alert(
+            'Đã mở kỳ mới',
+            `Đã chuyển sang kỳ mới cho ${openedCount} phòng.${skippedCount > 0 ? ` ${skippedCount} phòng chưa đủ chỉ số vẫn giữ nguyên.` : ''}`
+          );
+        }}
       />
     </View>
   );

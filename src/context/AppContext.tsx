@@ -31,6 +31,10 @@ import { useAuth } from '@/context/AuthContext';
 import { getSupabaseClient } from '@/services/supabase';
 import { fetchCloudSnapshot, pushLocalStateToCloud } from '@/services/cloudSync';
 import {
+  buildBatchRolloverPreview,
+  buildNextCycleFromPrevious,
+} from '@/utils/batchRollover';
+import {
   enqueueOutboxMutation,
   getNextPendingMutation,
   markMutationPending,
@@ -163,6 +167,10 @@ export interface AppContextValue {
     roomId: string,
     customDates?: { startDate?: string; endDate?: string; dueDate?: string }
   ) => Promise<{ ok: boolean; error?: string; carriedDebt?: number }>;
+  batchOpenNextCycles: (
+    houseFilter: string | 'all' | 'unassigned'
+  ) => Promise<{ openedCount: number; skippedCount: number }>;
+  batchMarkInvoicesSent: (cycleIds: string[]) => Promise<number>;
 
   // Feedback & Backup
   submitFeedback: (topic: 'bug' | 'feature' | 'other', content: string) => Promise<void>;
@@ -1363,6 +1371,86 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [persist, enqueueMutation, state.cycles, state.rooms]
   );
 
+  const batchOpenNextCycles = useCallback(
+    async (houseFilter: string | 'all' | 'unassigned') => {
+      const preview = buildBatchRolloverPreview(
+        state.rooms,
+        state.cycles,
+        state.account,
+        houseFilter
+      );
+      if (preview.ready.length === 0) {
+        return { openedCount: 0, skippedCount: preview.incomplete.length };
+      }
+
+      const nextPairs = preview.ready.map((item) => {
+        const nextCycleId = generateId('cycle');
+        const built = buildNextCycleFromPrevious(
+          item.room,
+          item.cycle,
+          state.account,
+          nextCycleId
+        );
+        return {
+          roomId: item.room.id,
+          closedCycleId: item.cycle.id,
+          updatedRoom: built.updatedRoom,
+          nextCycle: built.nextCycle,
+        };
+      });
+
+      const closedSet = new Set(nextPairs.map((p) => p.closedCycleId));
+      const roomUpdateMap = new Map(nextPairs.map((p) => [p.roomId, p.updatedRoom]));
+
+      const snap = await persist((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((r) => roomUpdateMap.get(r.id) ?? r),
+        cycles: [
+          ...prev.cycles.map((c) =>
+            closedSet.has(c.id) ? { ...c, status: 'closed' as const } : c
+          ),
+          ...nextPairs.map((p) => p.nextCycle),
+        ],
+      }));
+
+      await syncScheduledNotifications(snap.account, snap.rooms, snap.cycles);
+      await enqueueMutation('batch_open_next_cycles', {
+        houseId:
+          houseFilter !== 'all' && houseFilter !== 'unassigned' ? houseFilter : null,
+        items: nextPairs.map((p) => ({ roomId: p.roomId, nextCycle: p.nextCycle })),
+      });
+
+      return {
+        openedCount: nextPairs.length,
+        skippedCount: preview.incomplete.length,
+      };
+    },
+    [persist, enqueueMutation, state.rooms, state.cycles, state.account]
+  );
+
+  const batchMarkInvoicesSent = useCallback(
+    async (cycleIds: string[]) => {
+      if (cycleIds.length === 0) return 0;
+      const targetSet = new Set(cycleIds);
+      const nowIso = new Date().toISOString();
+      const snap = await persist((prev) => ({
+        ...prev,
+        cycles: prev.cycles.map((c) =>
+          targetSet.has(c.id) && !c.invoiceSent
+            ? { ...c, invoiceSent: true, invoiceSentAt: nowIso }
+            : c
+        ),
+      }));
+      for (const c of snap.cycles) {
+        if (targetSet.has(c.id)) {
+          await enqueueMutation('upsert_cycle', { cycle: c });
+        }
+      }
+      return cycleIds.length;
+    },
+    [persist, enqueueMutation]
+  );
+
   const submitFeedback = useCallback(
     async (topic: 'bug' | 'feature' | 'other', content: string) => {
       await persist((prev) => ({
@@ -1451,6 +1539,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       recordFullPayment,
       recordPartialPayment,
       openNextRoomCycle,
+      batchOpenNextCycles,
+      batchMarkInvoicesSent,
       submitFeedback,
       exportBackupJson,
       importBackupJson,
@@ -1500,6 +1590,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       recordFullPayment,
       recordPartialPayment,
       openNextRoomCycle,
+      batchOpenNextCycles,
+      batchMarkInvoicesSent,
       submitFeedback,
       exportBackupJson,
       importBackupJson,

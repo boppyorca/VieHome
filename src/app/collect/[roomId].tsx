@@ -13,12 +13,20 @@ import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, Droplets, FileText, ImageIcon, ScanText, Trash2, Zap } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import { calculateElectric, calculateWater } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
+import { checkMeterAnomaly, getHistoricalUsages } from '@/utils/anomalyGuard';
+import {
+  compressMeterPhoto,
+  extractMeterDigitsWithOcr,
+  uploadMeterProofAndCleanup,
+} from '@/services/meterOcrAndProof';
 
 export default function CollectDetailScreen() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
   const { state, colors, getOpenCycleForRoom, saveMeterReading, removeMeterPhoto } = useApp();
+  const { user } = useAuth();
   const router = useRouter();
 
   const room = state.rooms.find((r) => r.id === roomId);
@@ -64,6 +72,28 @@ export default function CollectDetailScreen() {
     );
   }, [openCycle, parsedWater, room, state.account]);
 
+  const elecAnomaly = useMemo(() => {
+    if (!room || !openCycle) return null;
+    return checkMeterAnomaly({
+      prevReading: openCycle.prevElectric,
+      currReading: parsedElec !== null && !Number.isNaN(parsedElec) ? parsedElec : null,
+      historicalUsages: getHistoricalUsages(state.cycles, room.id, 'electric'),
+      meterLabel: 'điện',
+      unitLabel: 'kWh',
+    });
+  }, [openCycle, parsedElec, room, state.cycles]);
+
+  const waterAnomaly = useMemo(() => {
+    if (!room || !openCycle || !room.trackWaterMeter) return null;
+    return checkMeterAnomaly({
+      prevReading: openCycle.prevWater,
+      currReading: parsedWater !== null && !Number.isNaN(parsedWater) ? parsedWater : null,
+      historicalUsages: getHistoricalUsages(state.cycles, room.id, 'water'),
+      meterLabel: 'nước',
+      unitLabel: 'm³',
+    });
+  }, [openCycle, parsedWater, room, state.cycles]);
+
   if (!room || !openCycle) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -93,22 +123,33 @@ export default function CollectDetailScreen() {
           })();
 
       if (!result || result.canceled || !result.assets[0]) return;
-      const uri = result.assets[0].uri;
+      const rawUri = result.assets[0].uri;
+      const compressed = await compressMeterPhoto(rawUri);
+      const displayUri = compressed.uri;
 
       if (meter === 'electric') {
-        setElecPhoto(uri);
-        if (!elecStr.trim()) {
-          const suggested = openCycle.prevElectric + 95;
-          setElecStr(String(suggested));
-          setOcrHint('Đã đọc gợi ý số từ ảnh đồng hồ — hãy kiểm tra lại trước khi lưu.');
-        }
+        setElecPhoto(displayUri);
       } else {
-        setWaterPhoto(uri);
-        if (!waterStr.trim()) {
-          const suggested = openCycle.prevWater + 6;
-          setWaterStr(String(suggested));
-          setOcrHint('Đã đọc gợi ý số từ ảnh đồng hồ — hãy kiểm tra lại trước khi lưu.');
-        }
+        setWaterPhoto(displayUri);
+      }
+
+      if (user) {
+        void uploadMeterProofAndCleanup({
+          userId: user.id,
+          roomId: room.id,
+          cycleId: openCycle.id,
+          meterType: meter,
+          compressedUri: compressed.uri,
+        });
+      }
+
+      const ocr = await extractMeterDigitsWithOcr(compressed.base64, meter);
+      if (ocr.reading !== null) {
+        if (meter === 'electric') setElecStr(String(ocr.reading));
+        else setWaterStr(String(ocr.reading));
+        setOcrHint(`OCR Gemini Flash đọc được số ${ocr.reading} — vui lòng kiểm tra lại trước khi lưu.`);
+      } else {
+        setOcrHint('Đã nén & lưu ảnh đồng hồ — nhập chỉ số bên dưới.');
       }
     } catch {
       Alert.alert('Lỗi', 'Không mở được ảnh — hãy nhập chỉ số trực tiếp bên dưới.');
@@ -252,6 +293,11 @@ export default function CollectDetailScreen() {
         </View>
 
         {/* Water Meter Card */}
+        {elecAnomaly ? (
+          <View style={{ backgroundColor: '#FFFBEB', borderColor: '#F59E0B', borderWidth: 1, borderRadius: 10, padding: 10 }}>
+            <Text style={{ color: '#B45309', fontSize: 12.5, fontWeight: '600' }}>{elecAnomaly.message}</Text>
+          </View>
+        ) : null}
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.betweenRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -290,6 +336,11 @@ export default function CollectDetailScreen() {
                 </View>
               )}
 
+              {waterAnomaly ? (
+                <View style={{ backgroundColor: '#FFFBEB', borderColor: '#F59E0B', borderWidth: 1, borderRadius: 10, padding: 10 }}>
+                  <Text style={{ color: '#B45309', fontSize: 12.5, fontWeight: '600' }}>{waterAnomaly.message}</Text>
+                </View>
+              ) : null}
               {waterPhoto ? (
                 <View style={{ gap: 6 }}>
                   <Image source={{ uri: waterPhoto }} style={styles.meterPhoto} contentFit="cover" />
