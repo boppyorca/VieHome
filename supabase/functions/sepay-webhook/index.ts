@@ -91,17 +91,38 @@ Deno.serve(async (req: Request) => {
     }
 
     // Fallback: route to unmatched_bank_transfers for the landlord matching this bank account
-    const { data: profiles } = await supabase
-      .from('landlord_profiles')
-      .select('user_id, settings')
-      .limit(20);
-
+    // Checks both default landlord bank and per-house custom bank overrides.
+    const cleanTargetAcc = accountNumber.replace(/\s+/g, '');
     let ownerUserId: string | null = null;
-    for (const p of profiles ?? []) {
-      const accNo = String(p?.settings?.bank?.bankAccountNumber ?? '').replace(/\s+/g, '');
-      if (accNo && accNo === accountNumber.replace(/\s+/g, '')) {
-        ownerUserId = p.user_id;
-        break;
+
+    if (cleanTargetAcc) {
+      const { data: profiles } = await supabase
+        .from('landlord_profiles')
+        .select('user_id, settings')
+        .limit(50);
+
+      for (const p of profiles ?? []) {
+        const accNo = String(p?.settings?.bank?.bankAccountNumber ?? '').replace(/\s+/g, '');
+        if (accNo && accNo === cleanTargetAcc) {
+          ownerUserId = p.user_id;
+          break;
+        }
+      }
+
+      if (!ownerUserId) {
+        const { data: customHouses } = await supabase
+          .from('houses')
+          .select('user_id, bank_override')
+          .eq('use_custom_bank', true)
+          .limit(100);
+
+        for (const h of customHouses ?? []) {
+          const accNo = String(h?.bank_override?.bankAccountNumber ?? '').replace(/\s+/g, '');
+          if (accNo && accNo === cleanTargetAcc) {
+            ownerUserId = h.user_id;
+            break;
+          }
+        }
       }
     }
 

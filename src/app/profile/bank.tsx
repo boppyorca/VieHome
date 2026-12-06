@@ -9,8 +9,10 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown, Copy, Webhook } from 'lucide-react-native';
+import { CONTROL, RADIUS, TYPE, WEIGHT } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { findBankByBin } from '@/constants/banks';
 import { BankPickerModal } from '@/components/pt/BankPickerModal';
@@ -26,6 +28,9 @@ export default function ProfileBankScreen() {
   const [showPicker, setShowPicker] = useState(false);
 
   const selectedBank = findBankByBin(bankBin);
+  const supabaseBaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  const sepayWebhookUrl = supabaseBaseUrl ? `${supabaseBaseUrl}/functions/v1/sepay-webhook` : '';
+
   const previewQrUrl = buildVietQrImageUrl({
     bankBin,
     accountNumber: accNum,
@@ -109,8 +114,62 @@ export default function ProfileBankScreen() {
         </View>
       )}
 
-      <TouchableOpacity onPress={handleSave} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
-        <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 16 }}>
+      {sepayWebhookUrl ? (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Webhook size={18} color={colors.brandAccent} />
+            <Text style={{ color: colors.text, fontWeight: WEIGHT.bold, fontSize: TYPE.body }}>
+              Tự động đối soát SePay Webhook
+            </Text>
+          </View>
+          <Text style={{ color: colors.textSecondary, fontSize: TYPE.footnote, lineHeight: 19 }}>
+            Dán đường dẫn này vào mục Tích hợp Webhooks trên my.sepay.vn (chọn kiểu xác thực API Key).
+          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: colors.inputBg,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: RADIUS.md,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+            }}
+          >
+            <Text
+              style={{ flex: 1, fontSize: TYPE.caption, color: colors.text }}
+              numberOfLines={1}
+            >
+              {sepayWebhookUrl}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                void Clipboard.setStringAsync(sepayWebhookUrl);
+                Alert.alert('Đã sao chép', 'Đã copy Webhook URL để dán vào SePay.');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Sao chép Webhook URL"
+              style={{
+                minWidth: CONTROL.minTouch,
+                minHeight: CONTROL.minTouch,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Copy size={16} color={colors.brandAccent} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
+      <TouchableOpacity
+        onPress={handleSave}
+        accessibilityRole="button"
+        style={[styles.saveBtn, { backgroundColor: colors.brand }]}
+      >
+        <Text style={{ color: colors.onBrand, fontWeight: WEIGHT.heavy, fontSize: TYPE.headline }}>
           Lưu thông tin nhận tiền
         </Text>
       </TouchableOpacity>
@@ -153,5 +212,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   qrPreview: { width: 200, height: 220, backgroundColor: '#FFF', borderRadius: 10 },
-  saveBtn: { paddingVertical: 15, borderRadius: 12, alignItems: 'center' },
+  saveBtn: {
+    height: CONTROL.button,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

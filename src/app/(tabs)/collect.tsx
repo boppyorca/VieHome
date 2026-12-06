@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -8,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import {
   BarChart3,
@@ -15,6 +17,7 @@ import {
   Footprints,
   Gauge,
   LogOut,
+  MessageCircle,
   RotateCw,
   Wallet,
 } from 'lucide-react-native';
@@ -29,6 +32,8 @@ import {
 import { BatchRolloverModal } from '@/components/pt/BatchRolloverModal';
 import { isCycleMeterComplete } from '@/utils/pricing';
 import { formatVnd } from '@/utils/format';
+import { buildDebtReminderZaloMessage, resolvePayoutBank } from '@/utils/vietqr';
+import { buildPublicInvoiceShareUrl } from '@/services/publicInvoice';
 import { Room, RoomCycle, UnmatchedTransfer } from '@/types/models';
 
 export default function CollectScreen() {
@@ -100,6 +105,28 @@ export default function CollectScreen() {
 
   const confirmFullPayment = (room: Room, cycle: RoomCycle) => {
     setFullPayTarget({ room, cycle });
+  };
+
+  const handleDebtReminder = async (room: Room, cycle: RoomCycle) => {
+    const house = room.houseId ? state.houses.find((h) => h.id === room.houseId) : undefined;
+    const bank = resolvePayoutBank(house, state.account);
+    const text = buildDebtReminderZaloMessage({
+      room,
+      cycle,
+      bank,
+      publicUrl: buildPublicInvoiceShareUrl(cycle.publicToken),
+    });
+    await Clipboard.setStringAsync(text);
+    const phone = room.tenantPhone.replace(/[^\d]/g, '');
+    if (phone) {
+      const zaloUrl = `https://zalo.me/${phone}`;
+      const supported = await Linking.canOpenURL(zaloUrl);
+      if (supported) {
+        await Linking.openURL(zaloUrl);
+        return;
+      }
+    }
+    Alert.alert('Đã sao chép lời nhắc nợ', 'Tin nhắn nhắc thanh toán đã được copy để dán vào Zalo.');
   };
 
   return (
@@ -523,6 +550,16 @@ export default function CollectScreen() {
                           >
                             <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>
                               Đóng 1 phần
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            onPress={() => void handleDebtReminder(room, cycle)}
+                            style={[styles.actBtnOutline, { borderColor: colors.brandAccent }]}
+                          >
+                            <MessageCircle size={13} color={colors.brandAccent} />
+                            <Text style={{ color: colors.brandAccent, fontSize: 12.5, fontWeight: '700' }}>
+                              Nhắc nợ
                             </Text>
                           </TouchableOpacity>
                         </>

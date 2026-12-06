@@ -18,6 +18,7 @@ import { useApp } from '@/context/AppContext';
 import { InvoiceImageCard } from '@/components/pt/InvoiceImageCard';
 import { CycleOpenModal, PartialPaymentModal } from '@/components/pt/ActionSheets';
 import { buildInvoiceZaloMessage, resolvePayoutBank } from '@/utils/vietqr';
+import { buildPublicInvoiceShareUrl } from '@/services/publicInvoice';
 
 export default function InvoiceDetailScreen() {
   const { cycleId } = useLocalSearchParams<{ cycleId: string }>();
@@ -70,6 +71,7 @@ export default function InvoiceDetailScreen() {
       room,
       cycle,
       bank,
+      publicUrl: buildPublicInvoiceShareUrl(cycle.publicToken),
     });
     await Clipboard.setStringAsync(msg);
     await markInvoiceSent(cycle.id, true);

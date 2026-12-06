@@ -186,3 +186,34 @@ export function buildInvoiceZaloMessage(params: {
 
   return lines.join('\n');
 }
+
+/**
+ * Build a concise, polite Zalo debt reminder message for unpaid cycles.
+ */
+export function buildDebtReminderZaloMessage(params: {
+  room: Room;
+  cycle: RoomCycle;
+  bank: BankConfig | null;
+  publicUrl?: string | null;
+}): string {
+  const { room, cycle, bank, publicUrl } = params;
+  const remaining = Math.max(0, cycle.totalAmount - cycle.paidAmount);
+  const lines: string[] = [
+    `Chào ${cycle.tenantName || 'bạn'}, nhắc thanh toán tiền phòng ${room.roomCode} (Kỳ ${cycle.cycleLabel}):`,
+    `• Còn phải đóng: ${formatVnd(remaining)}`,
+  ];
+  if (cycle.dueDate) {
+    lines.push(`• Hạn thanh toán: ${cycle.dueDate}`);
+  }
+  if (bank) {
+    const bankMeta = findBankByBin(bank.bankBin);
+    lines.push(
+      `• STK: ${bank.bankAccountNumber} (${bankMeta ? bankMeta.shortName : bank.bankBin})`
+    );
+    lines.push(`• Nội dung CK: ${buildTransferContent(room, cycle)}`);
+  }
+  if (publicUrl) {
+    lines.push(`• Xem hoá đơn & QR: ${publicUrl}`);
+  }
+  return lines.join('\n');
+}
